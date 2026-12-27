@@ -100,7 +100,7 @@ export const initials = (name: string) =>
     .join("")
     .toUpperCase();
 
-const AVATAR_COLORS = ["#123274", "#0fa89a", "#7c3aed", "#e2445c", "#c98500", "#2456b3", "#16a34a", "#0b2558"];
+const AVATAR_COLORS = ["#102D52", "#E5A323", "#7c3aed", "#e2445c", "#c98500", "#2A5A9C", "#16a34a", "#071D3B"];
 export const avatarColor = (name: string) =>
   AVATAR_COLORS[name.split("").reduce((a, ch) => a + ch.charCodeAt(0), 0) % AVATAR_COLORS.length];
 

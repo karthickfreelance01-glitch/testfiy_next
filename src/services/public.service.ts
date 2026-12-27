@@ -12,8 +12,9 @@ import { getSetting } from "./settings.service";
 /** Data for the public site (home, register) and the contact form. */
 
 export async function publicSettings() {
-  const inst = await getSetting("institution");
+  const [inst, site] = await Promise.all([getSetting("institution"), getSetting("website")]);
   return {
+    social: site.social,
     name: inst.name,
     shortName: inst.shortName,
     tagline: inst.tagline,
@@ -82,9 +83,31 @@ export async function upcomingSessions() {
   }));
 }
 
+/** Real database counts, unless the administrator has set a figure. */
+async function siteStats() {
+  const site = await getSetting("website");
+  if (!site.showStats) return null;
+  const { Student, Question, ExamSession, Result } = db();
+  const [students, questions, exams, assessments] = await Promise.all([
+    Student.count(),
+    Question.count({ where: { status: "active" } }),
+    ExamSession.count({ distinct: true, col: "examId", where: { status: { [Op.ne]: "draft" } } }),
+    Result.count(),
+  ]);
+  const live = { students, questions, exams, assessments };
+  return Object.fromEntries(Object.entries(live).map(([k, v]) => [k, site.stats[k as keyof typeof live] ?? v])) as typeof live;
+}
+
+async function approvedTestimonials() {
+  const site = await getSetting("website");
+  return site.testimonials
+    .filter((t) => t.approved)
+    .map((t) => ({ name: t.name, exam: t.exam, review: t.review, photoUrl: t.photoPath ? `/api/files/${t.photoPath}` : null }));
+}
+
 export async function homeData() {
-  const [institution, plans, sessions] = await Promise.all([publicSettings(), listPlans(), upcomingSessions()]);
-  return { institution, plans, sessions };
+  const [institution, plans, sessions, stats, testimonials] = await Promise.all([publicSettings(), listPlans(), upcomingSessions(), siteStats(), approvedTestimonials()]);
+  return { institution, plans, sessions, stats, testimonials };
 }
 
 export async function submitContact(input: z.infer<typeof contactSchema>, ip: string) {

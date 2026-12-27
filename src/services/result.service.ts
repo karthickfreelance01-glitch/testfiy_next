@@ -104,6 +104,45 @@ export async function listSessionResults(sessionId: number, q: { page: number; p
   };
 }
 
+/** One student's paper with the chosen and the correct option of every question. */
+export async function getResultAnswers(sessionId: number, resultId: number | null) {
+  const { Result: R, ExamSession: ES, Exam, Batch, ExamQuestion, Question, Subject, AttemptAnswer } = db();
+  const session = await ES.findByPk(sessionId, { include: [{ model: Exam, as: "exam" }, { model: Batch, as: "batch" }] });
+  if (!session) throw notFound("Examination session");
+  const all = await R.findAll({ where: { sessionId }, include: resultInclude(), order: [["batchRank", "ASC"], ["id", "ASC"]] });
+  if (!all.length) throw notFound("Result");
+  const at = Math.max(0, all.findIndex((r) => r.id === resultId));
+  const result = all[at];
+  const paper = await ExamQuestion.findAll({
+    where: { examId: session.examId },
+    include: [{ model: Question, as: "question" }, { model: Subject, as: "subject" }],
+    order: [["sortOrder", "ASC"]],
+  });
+  const chosen = new Map((await AttemptAnswer.findAll({ where: { attemptId: result.attemptId } })).map((a) => [a.questionId, a.selectedOption]));
+  return {
+    examTitle: session.exam?.title ?? "",
+    batchName: session.batch?.name ?? "",
+    result: serializeResult(result),
+    previousId: all[(at - 1 + all.length) % all.length].id,
+    nextId: all[(at + 1) % all.length].id,
+    subjects: paper.reduce<{ id: number; code: string; name: string }[]>((list, p) => {
+      if (p.subject && !list.some((s) => s.id === p.subjectId)) list.push({ id: p.subjectId, code: p.subject.code, name: p.subject.name });
+      return list;
+    }, []),
+    questions: paper.map((p, i) => ({
+      number: i + 1,
+      subjectId: p.subjectId,
+      code: p.question!.code,
+      text: p.question!.questionText,
+      imageUrl: p.question!.imagePath ? `/api/files/${p.question!.imagePath}` : null,
+      options: p.question!.options,
+      correctOption: p.question!.correctOption,
+      selectedOption: chosen.get(p.questionId) ?? null,
+      explanation: p.question!.explanation,
+    })),
+  };
+}
+
 export async function exportSessionResults(sessionId: number) {
   const rows = await db().Result.findAll({ where: { sessionId }, include: resultInclude(), order: [["batchRank", "ASC"], ["id", "ASC"]] });
   return rows.map(serializeResult);

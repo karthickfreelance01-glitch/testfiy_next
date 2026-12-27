@@ -10,9 +10,9 @@ ChartJS.defaults.font.family = "Inter, system-ui, sans-serif";
 ChartJS.defaults.color = "#7b869c";
 
 export const PALETTE = {
-  navy: "#1a438f",
-  navyLight: "#2456b3",
-  teal: "#0fa89a",
+  navy: "#1B4174",
+  navyLight: "#2A5A9C",
+  teal: "#E5A323",
   gold: "#f3a712",
   rose: "#e2445c",
   green: "#16a34a",

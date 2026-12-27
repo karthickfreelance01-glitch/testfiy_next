@@ -1,11 +1,12 @@
 "use client";
 
-import { Building2, CreditCard, Gauge, KeyRound, Mail, Pencil, Plus, Send, ShieldCheck, Users, FileHeart } from "lucide-react";
+import { Building2, CreditCard, Gauge, Globe, KeyRound, Mail, Pencil, Plus, Send, ShieldCheck, Users, FileHeart } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { AppShell } from "@/components/app-shell";
 import { PasswordForm, useSubmit } from "@/components/password-form";
 import { ScorecardTemplateForm, type ScorecardTemplate } from "@/components/scorecard-template-form";
+import { WebsiteForm, type Website } from "@/components/website-form";
 import { useAuth, useToast } from "@/components/providers";
 import { useApi } from "@/hooks/use-api";
 import { http } from "@/lib/client";
@@ -54,6 +55,7 @@ interface ExamRules {
   requireResultApproval: boolean;
 }
 interface AllSettings {
+  website: Website;
   institution: Institution;
   payment: Payment;
   smtp: Smtp;
@@ -75,9 +77,10 @@ const ROLES = [
   ["accounts", "Accounts"],
 ] as const;
 
-type Tab = "institution" | "payment" | "smtp" | "rules" | "scorecard" | "users" | "account";
+type Tab = "institution" | "website" | "payment" | "smtp" | "rules" | "scorecard" | "users" | "account";
 const TABS: { key: Tab; label: string; icon: typeof Building2 }[] = [
   { key: "institution", label: "Institution", icon: Building2 },
+  { key: "website", label: "Website", icon: Globe },
   { key: "payment", label: "Razorpay", icon: CreditCard },
   { key: "smtp", label: "SMTP email", icon: Mail },
   { key: "rules", label: "Examination rules", icon: Gauge },
@@ -111,6 +114,7 @@ export default function SettingsView() {
           {(s) => (
             <>
               {tab === "institution" && <InstitutionForm value={s.institution} onSaved={(v) => settings.setData((x) => (x ? { ...x, institution: v } : x))} />}
+              {tab === "website" && <WebsiteForm value={s.website} onSaved={(v) => settings.setData((x) => (x ? { ...x, website: v } : x))} />}
               {tab === "payment" && <PaymentForm value={s.payment} onSaved={() => settings.reload()} />}
               {tab === "smtp" && <SmtpForm value={s.smtp} onSaved={(v) => settings.setData((x) => (x ? { ...x, smtp: { ...x.smtp, ...v } } : x))} />}
               {tab === "rules" && <RulesForm value={s.examRules} onSaved={(v) => settings.setData((x) => (x ? { ...x, examRules: v } : x))} />}

@@ -88,7 +88,61 @@ export class Question extends Model<InferAttributes<Question>, InferCreationAttr
   }
 }
 
+export const PDF_SUBJECTS = ["Physics", "Chemistry", "Biology", "All subjects"] as const;
+export type PdfSubject = (typeof PDF_SUBJECTS)[number];
+
+export class QuestionPdf extends Model<InferAttributes<QuestionPdf>, InferCreationAttributes<QuestionPdf>> {
+  declare id: CreationOptional<number>;
+  declare title: string;
+  declare subject: CreationOptional<string>;
+  declare filePath: string;
+  declare size: CreationOptional<number>;
+  declare isVisible: CreationOptional<boolean>;
+  declare createdBy: number | null;
+  declare createdAt: CreationOptional<Date>;
+  declare updatedAt: CreationOptional<Date>;
+}
+
+/** An uploaded picture that questions (and import files) can refer to. */
+export class QuestionImage extends Model<InferAttributes<QuestionImage>, InferCreationAttributes<QuestionImage>> {
+  declare id: CreationOptional<number>;
+  declare name: string;
+  declare filePath: string;
+  declare size: CreationOptional<number>;
+  declare createdBy: number | null;
+  declare createdAt: CreationOptional<Date>;
+  declare updatedAt: CreationOptional<Date>;
+}
+
 export function initCatalogModels(sequelize: Sequelize) {
+  QuestionPdf.init(
+    {
+      id: { type: DataTypes.INTEGER, autoIncrement: true, primaryKey: true },
+      title: { type: DataTypes.STRING(120), allowNull: false },
+      subject: { type: DataTypes.STRING(20), allowNull: false, defaultValue: "All subjects" },
+      filePath: { type: DataTypes.STRING(255), allowNull: false },
+      size: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },
+      isVisible: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: true },
+      createdBy: { type: DataTypes.INTEGER, allowNull: true },
+      createdAt: DataTypes.DATE,
+      updatedAt: DataTypes.DATE,
+    },
+    { sequelize, tableName: "question_pdfs" }
+  );
+
+  QuestionImage.init(
+    {
+      id: { type: DataTypes.INTEGER, autoIncrement: true, primaryKey: true },
+      name: { type: DataTypes.STRING(120), allowNull: false, unique: true },
+      filePath: { type: DataTypes.STRING(255), allowNull: false },
+      size: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },
+      createdBy: { type: DataTypes.INTEGER, allowNull: true },
+      createdAt: DataTypes.DATE,
+      updatedAt: DataTypes.DATE,
+    },
+    { sequelize, tableName: "question_images" }
+  );
+
   Plan.init(
     {
       id: { type: DataTypes.INTEGER, autoIncrement: true, primaryKey: true },

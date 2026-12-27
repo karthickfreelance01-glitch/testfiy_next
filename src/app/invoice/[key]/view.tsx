@@ -59,7 +59,7 @@ export default function InvoiceView() {
                 <div className="flex justify-between flex-wrap gap-4 pb-6 border-b border-line">
                   <div>
                     <div className="mb-2">
-                      <Brand name={i.name} sub={i.tagline || "NEET Model Examination"} logoUrl={i.logoPath ? `/api/files/${i.logoPath}` : null} />
+                      <Brand name={i.name} sub={i.tagline || "Learn. Practice. Achieve."} logoUrl={i.logoPath ? `/api/files/${i.logoPath}` : null} />
                     </div>
                     <div className="text-sm text-ink-2">
                       {i.address}

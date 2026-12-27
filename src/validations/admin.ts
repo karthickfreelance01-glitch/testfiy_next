@@ -187,7 +187,11 @@ export const examSchema = z.object({
   subjects: z.array(examSubjectSchema).min(1, "Include at least one subject."),
   sessions: z.array(examSessionInputSchema).min(1, "Assign the examination to a batch."),
   schedule: z.boolean().default(false),
+  /** Students assigned individually, on top of the batches. Left as they are when omitted. */
+  studentIds: z.array(id).max(500).optional(),
 });
+
+export const paperSchema = z.object({ questionIds: z.array(id).max(1000) });
 
 export const sessionActionSchema = z.object({
   action: z.enum(["start", "stop", "resume", "end", "approve", "publish", "recalculate"]),
@@ -247,6 +251,26 @@ export const institutionSettingsSchema = z.object({
   address: z.string().trim().min(1).max(500),
   announcement: z.string().trim().max(200).optional().default(""),
   logoPath: z.string().max(255).nullable().optional(),
+});
+
+const figure = z.coerce.number().int().min(0).max(10_000_000).nullable();
+const link = z.union([z.literal(""), z.url({ protocol: /^https?$/, error: "Enter a full address starting with https://" })]);
+
+export const websiteSettingsSchema = z.object({
+  showStats: z.boolean(),
+  stats: z.object({ students: figure, questions: figure, exams: figure, assessments: figure }),
+  testimonials: z
+    .array(
+      z.object({
+        name: z.string().trim().min(1, "Enter the student's name.").max(80),
+        exam: z.string().trim().max(120).default(""),
+        review: z.string().trim().min(1, "Enter the review.").max(600),
+        photoPath: z.string().regex(/^branding\/[\w.-]+$/).nullable().default(null),
+        approved: z.boolean().default(false),
+      })
+    )
+    .max(30),
+  social: z.object({ facebook: link, instagram: link, youtube: link, x: link, linkedin: link }),
 });
 
 export const paymentSettingsSchema = z.object({

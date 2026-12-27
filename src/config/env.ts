@@ -21,7 +21,7 @@ const schema = z.object({
   SMTP_SECURE: z.string().optional().default("true"),
   SMTP_USER: z.string().optional().default(""),
   SMTP_PASSWORD: z.string().optional().default(""),
-  SMTP_FROM: z.string().optional().default("Testify NEET Exam Cell <exams@macnusneet.in>"),
+  SMTP_FROM: z.string().optional().default("TESTIFY Exam Cell <exams@testify.in>"),
   NODE_ENV: z.string().optional().default("development"),
 });
 

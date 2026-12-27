@@ -1,6 +1,6 @@
 "use client";
 
-import { BookOpen, ClipboardList, Copy, ListChecks, Pencil, Plus, RadioTower, Trash2, X } from "lucide-react";
+import { BookOpen, ClipboardList, Copy, ListChecks, Pencil, Plus, RadioTower, Trash2, X, CalendarPlus } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import { AppShell } from "@/components/app-shell";
@@ -177,6 +177,8 @@ export default function ExamsView() {
                             <Menu
                               items={[
                                 { label: "Edit", icon: Pencil, onClick: () => setEditing(e) },
+                                { label: "Select questions", icon: ListChecks, onClick: () => router.push(`/admin/exams/questions?id=${e.id}`) },
+                                { label: "Schedule", icon: CalendarPlus, onClick: () => router.push(`/admin/exams/schedule?id=${e.id}`) },
                                 { label: "Duplicate", icon: Copy, onClick: () => void duplicate(e) },
                                 { label: "Delete", icon: Trash2, danger: true, onClick: () => void remove(e) },
                               ]}

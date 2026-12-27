@@ -47,7 +47,17 @@ export interface ScorecardSettings {
   signaturePath: string | null;
 }
 
+/** Public website content that the administrator controls. */
+export interface WebsiteSettings {
+  showStats: boolean;
+  /** A figure to show instead of the live database count; null shows the count. */
+  stats: { students: number | null; questions: number | null; exams: number | null; assessments: number | null };
+  testimonials: { name: string; exam: string; review: string; photoPath: string | null; approved: boolean }[];
+  social: { facebook: string; instagram: string; youtube: string; x: string; linkedin: string };
+}
+
 export interface SettingsMap {
+  website: WebsiteSettings;
   institution: InstitutionSettings;
   payment: PaymentSettings;
   smtp: SmtpSettings;
@@ -56,12 +66,18 @@ export interface SettingsMap {
 }
 
 export const SETTING_DEFAULTS: SettingsMap = {
+  website: {
+    showStats: true,
+    stats: { students: null, questions: null, exams: null, assessments: null },
+    testimonials: [],
+    social: { facebook: "", instagram: "", youtube: "", x: "", linkedin: "" },
+  },
   institution: {
-    name: "Testify NEET Academy",
-    shortName: "Testify NEET",
-    tagline: "Model Examination",
+    name: "TESTIFY",
+    shortName: "TESTIFY",
+    tagline: "Learn. Practice. Achieve.",
     portalTitle: "NEET Model Examination",
-    email: "exams@macnusneet.in",
+    email: "exams@testify.in",
     phone: "+91 98765 43210",
     gstin: "33ABCDE1234F1Z5",
     sacCode: "999293",
@@ -70,7 +86,7 @@ export const SETTING_DEFAULTS: SettingsMap = {
     logoPath: null,
   },
   payment: { mode: "test", keyId: "" },
-  smtp: { host: "", port: 465, encryption: "SSL", username: "", fromName: "Testify NEET Exam Cell" },
+  smtp: { host: "", port: 465, encryption: "SSL", username: "", fromName: "TESTIFY Exam Cell" },
   exam_rules: {
     defaultDuration: 200,
     positiveMarks: 4,

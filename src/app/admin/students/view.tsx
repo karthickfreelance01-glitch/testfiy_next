@@ -2,7 +2,7 @@
 
 import { Eye, FileSpreadsheet, KeyRound, Layers, MailCheck, Pencil, Plus, Trash2, UserCheck, UserRoundX, Users } from "lucide-react";
 import { useSearchParams } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { AppShell } from "@/components/app-shell";
 import { useSubmit } from "@/components/password-form";
 import { useAction, useApi, usePaged } from "@/hooks/use-api";
@@ -47,6 +47,11 @@ export default function StudentsView() {
   const params = useSearchParams();
   const list = useListQuery("/api/admin/students", { batchId: params.get("batch") ?? "", payment: params.get("payment") ?? "", category: "", status: "" }, { sort: "date", order: "desc" });
   const state = usePaged<Student, { stats: Stats }>(list.url);
+  // A search started from the top bar arrives as ?q=
+  useEffect(() => {
+    const q = params.get("q");
+    if (q !== null) list.setQ(q);
+  }, [params]); // eslint-disable-line react-hooks/exhaustive-deps
   const options = useAdminOptions();
   const { can } = useAuth();
   const toast = useToast();

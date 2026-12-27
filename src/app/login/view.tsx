@@ -55,7 +55,7 @@ export default function LoginView() {
     <div className="auth-wrap">
       <aside className="auth-side">
         <div className="relative">
-          <Brand light name={inst?.shortName ?? "NEET Model"} sub={inst?.tagline ?? "Model Examination"} logoUrl={inst?.logoUrl} />
+          <Brand light name={inst?.shortName ?? "TESTIFY"} sub={inst?.tagline ?? "Learn. Practice. Achieve."} logoUrl={inst?.logoUrl} />
         </div>
         <div className="relative">
           {live && (
@@ -64,9 +64,7 @@ export default function LoginView() {
             </Pill>
           )}
           <h2 className="mb-4">
-            Your exam, your dashboard,
-            <br />
-            your scorecard, all in one place.
+            Learn. Practice. Achieve.
           </h2>
           <p style={{ color: "#c3d0ea", maxWidth: 440 }}>Log in to check your batch, join live examinations, follow your results and download your scorecard.</p>
           <div className="flex gap-8 mt-6">
@@ -83,13 +81,13 @@ export default function LoginView() {
           </div>
         </div>
         <small className="relative" style={{ color: "#8fa3cc" }}>
-          © {new Date().getFullYear()} {inst?.name ?? "NEET Model Examination"} · Independent model test series
+          © {new Date().getFullYear()} {inst?.name ?? "TESTIFY"} · Independent model test series
         </small>
       </aside>
       <main className="auth-main">
         <div className="auth-box">
           <div className="lg:hidden mb-6">
-            <Brand name={inst?.shortName ?? "NEET Model"} sub={inst?.tagline ?? "Model Examination"} logoUrl={inst?.logoUrl} />
+            <Brand name={inst?.shortName ?? "TESTIFY"} sub={inst?.tagline ?? "Learn. Practice. Achieve."} logoUrl={inst?.logoUrl} />
           </div>
           <h3 className="font-extrabold text-2xl mb-1">Welcome back</h3>
           <p className="text-ink-3 mb-6">Log in to continue to your dashboard.</p>

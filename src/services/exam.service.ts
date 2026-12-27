@@ -196,8 +196,19 @@ export async function getExam(id: number) {
   const { ExamQuestion } = db();
   const e = await db().Exam.findByPk(id, { include: examInclude() });
   if (!e) throw notFound("Examination");
-  const paper = await ExamQuestion.findAll({ where: { examId: id }, attributes: ["questionId", "subjectId"] });
-  return { ...serializeExam(e), paperSize: paper.length, manualQuestionIds: paper.map((p) => p.questionId) };
+  const paper = await ExamQuestion.findAll({ where: { examId: id }, attributes: ["questionId", "subjectId"], order: [["sortOrder", "ASC"]] });
+  const { SessionStudent, Student: S, User: U } = db();
+  const links = await SessionStudent.findAll({ where: { sessionId: (e.sessions ?? []).map((s) => s.id) } });
+  const students = links.length
+    ? await S.findAll({ where: { id: links.map((l) => l.studentId) }, include: [{ model: U, as: "user" }] })
+    : [];
+  return {
+    ...serializeExam(e),
+    paperSize: paper.length,
+    manualQuestionIds: paper.map((p) => p.questionId),
+    paper: paper.map((p) => ({ questionId: p.questionId, subjectId: p.subjectId })),
+    assignedStudents: students.map((s) => ({ id: s.id, regNo: s.regNo, name: s.user?.name ?? "" })),
+  };
 }
 
 async function nextExamCode(transaction?: Transaction) {
@@ -225,7 +236,7 @@ type ExamInput = z.infer<typeof examSchema>;
  * questions (topping up from other difficulty levels when one runs short),
  * or take the manually chosen questions.
  */
-export async function generatePaper(examId: number, subjects: ExamInput["subjects"], transaction?: Transaction) {
+export async function generatePaper(examId: number, subjects: ExamInput["subjects"], transaction?: Transaction, topUp = true) {
   const { Question: Q, ExamQuestion, Subject, Exam: E } = db();
   const chosen: { questionId: number; subjectId: number }[] = [];
   const shortages: string[] = [];
@@ -236,11 +247,22 @@ export async function generatePaper(examId: number, subjects: ExamInput["subject
     if (cfg.selectionMode === "manual") {
       const ids = [...new Set(cfg.manualQuestionIds)];
       const valid = await Q.findAll({ where: { id: ids, subjectId: cfg.subjectId, status: "active" }, attributes: ["id"], transaction });
-      if (valid.length !== cfg.questionCount) {
-        shortages.push(`${name}: pick exactly ${cfg.questionCount} active questions (${valid.length} selected)`);
+      if (valid.length > cfg.questionCount) {
+        shortages.push(`${name}: pick at most ${cfg.questionCount} questions (${valid.length} selected)`);
         continue;
       }
-      chosen.push(...valid.map((q) => ({ questionId: q.id, subjectId: cfg.subjectId })));
+      // Keep the hand-picked order and fill what is missing with random active questions.
+      const picks = ids.filter((id) => valid.some((q) => q.id === id));
+      if (topUp && picks.length < cfg.questionCount) {
+        const rest = await Q.findAll({ where: { subjectId: cfg.subjectId, status: "active" }, attributes: ["id"], transaction });
+        const more = shuffle(rest.map((q) => q.id).filter((id) => !picks.includes(id))).slice(0, cfg.questionCount - picks.length);
+        picks.push(...more);
+        if (picks.length < cfg.questionCount) {
+          shortages.push(`${name}: needs ${cfg.questionCount}, the bank has ${picks.length} active`);
+          continue;
+        }
+      }
+      chosen.push(...picks.map((questionId) => ({ questionId, subjectId: cfg.subjectId })));
       continue;
     }
     const pool = await Q.findAll({ where: { subjectId: cfg.subjectId, status: "active" }, attributes: ["id", "difficulty"], transaction });
@@ -278,6 +300,7 @@ export async function ensurePaper(exam: Exam, transaction?: Transaction) {
   const expected = subjects.reduce((a, s) => a + s.questionCount, 0);
   const have = await ExamQuestion.count({ where: { examId: exam.id }, transaction });
   if (have === expected && have > 0) return have;
+  const current = await ExamQuestion.findAll({ where: { examId: exam.id }, attributes: ["questionId", "subjectId"], order: [["sortOrder", "ASC"]], transaction });
   return generatePaper(
     exam.id,
     subjects.map((s) => ({
@@ -287,8 +310,9 @@ export async function ensurePaper(exam: Exam, transaction?: Transaction) {
       easyPct: s.easyPct,
       mediumPct: s.mediumPct,
       hardPct: s.hardPct,
-      selectionMode: "random" as const,
-      manualQuestionIds: [],
+      // Hand-picked questions stay; the rest of each subject is filled at random.
+      selectionMode: s.selectionMode === "manual" ? ("manual" as const) : ("random" as const),
+      manualQuestionIds: s.selectionMode === "manual" ? current.filter((c) => c.subjectId === s.subjectId).map((c) => c.questionId).slice(0, s.questionCount) : [],
     })),
     transaction
   );
@@ -347,7 +371,7 @@ export async function saveExam(admin: User, input: ExamInput, id: number | null,
         { transaction }
       );
       const hasManual = included.some((s) => s.selectionMode === "manual");
-      if (input.schedule || hasManual) await generatePaper(exam.id, included, transaction);
+      if (input.schedule || hasManual) await generatePaper(exam.id, included, transaction, input.schedule);
     }
 
     // Sessions: add/update; remove ones not started that were dropped.
@@ -376,6 +400,7 @@ export async function saveExam(admin: User, input: ExamInput, id: number | null,
         );
       }
     }
+    if (input.studentIds !== undefined) await assignStudents(exam.id, input.studentIds, transaction);
     if (input.schedule && newlyScheduled.length && !input.sessions.every((s) => s.scheduledDate)) {
       throw badRequest("Set a date for every batch before scheduling.", { sessions: "Date required" });
     }
@@ -402,7 +427,11 @@ async function announceSchedule(examId: number, batchIds: number[]) {
   if (!exam) return;
   for (const batchId of batchIds) {
     const session = await ES.findOne({ where: { examId, batchId } });
-    const students = await S.findAll({ where: { batchId, paymentStatus: "paid" }, include: [{ model: U, as: "user", where: { status: "active" } }] });
+    const extra = session ? (await db().SessionStudent.findAll({ where: { sessionId: session.id } })).map((x) => x.studentId) : [];
+    const students = await S.findAll({
+      where: { [Op.or]: [{ batchId }, { id: extra }], paymentStatus: "paid" },
+      include: [{ model: U, as: "user", where: { status: "active" } }],
+    });
     const when = session?.scheduledDate ? fmtDate(session.scheduledDate) : "the announced date";
     await notifyUsers(students.map((s) => s.userId), {
       type: "exam.scheduled",
@@ -416,6 +445,89 @@ async function announceSchedule(examId: number, batchIds: number[]) {
       void sendTemplate("exam.scheduled", s.user!.email, { name: s.user!.name, exam_title: exam.title, date: when }).catch(() => {});
     }
   }
+}
+
+/**
+ * Students outside the chosen batches join the first batch's session that has
+ * not started. Those already in an assigned batch need no separate entry.
+ */
+async function assignStudents(examId: number, studentIds: number[], transaction: Transaction) {
+  const { ExamSession: ES, SessionStudent, Student: S } = db();
+  const sessions = await ES.findAll({ where: { examId }, order: [["id", "ASC"]], transaction });
+  const open = sessions.filter((s) => !STARTED.includes(s.status));
+  if (!open.length) return;
+  await SessionStudent.destroy({ where: { sessionId: open.map((s) => s.id) }, transaction });
+  if (!studentIds.length) return;
+  const students = await S.findAll({ where: { id: studentIds }, attributes: ["id", "batchId", "paymentStatus"], transaction });
+  if (students.some((s) => s.paymentStatus !== "paid")) throw badRequest("Only students who have paid can be added.", { studentIds: "Unpaid student" });
+  const batches = new Set(sessions.map((s) => s.batchId));
+  const extra = students.filter((s) => !s.batchId || !batches.has(s.batchId));
+  await SessionStudent.bulkCreate(extra.map((s) => ({ sessionId: open[0].id, studentId: s.id })), { transaction });
+}
+
+/** Everything the question picker needs: per-subject targets, the set and the choices. */
+export async function getPaper(examId: number) {
+  const { Question: Q, Topic, ExamQuestion, Subject } = db();
+  const e = await db().Exam.findByPk(examId, { include: examInclude() });
+  if (!e) throw notFound("Examination");
+  const locked = (e.sessions ?? []).some((s) => STARTED.includes(s.status));
+  const selected = (await ExamQuestion.findAll({ where: { examId }, attributes: ["questionId"], order: [["sortOrder", "ASC"]] })).map((x) => x.questionId);
+  const subjectIds = (e.subjects ?? []).map((s) => s.subjectId);
+  const questions = await Q.findAll({
+    where: { subjectId: subjectIds, [Op.or]: [{ status: "active" }, { id: selected }] },
+    include: [{ model: Subject, as: "subject" }, { model: Topic, as: "topic" }],
+    order: [["code", "ASC"]],
+  });
+  return {
+    exam: { id: e.id, code: e.code, title: e.title, positiveMarks: Number(e.positiveMarks), negativeMarks: Number(e.negativeMarks) },
+    locked,
+    subjects: (e.subjects ?? [])
+      .map((s) => ({ subjectId: s.subjectId, name: s.subject?.name ?? "", need: s.questionCount, order: s.subject?.sortOrder ?? 0 }))
+      .sort((a, b) => a.order - b.order),
+    selected,
+    questions: questions.map((q) => ({
+      id: q.id,
+      code: q.code,
+      subjectId: q.subjectId,
+      topic: q.topic?.name ?? "",
+      difficulty: q.difficulty,
+      text: q.questionText,
+      imageUrl: q.imagePath ? `/api/files/${q.imagePath}` : null,
+    })),
+  };
+}
+
+/** Save a hand-picked question set. A partial set is allowed; the rest is filled when the exam starts. */
+export async function savePaper(admin: User, examId: number, questionIds: number[], ip: string) {
+  const { sequelize, Exam: E, ExamSubject, ExamQuestion, ExamSession: ES, Question: Q, Subject } = db();
+  const exam = await E.findByPk(examId, { include: [{ model: ES, as: "sessions" }] });
+  if (!exam) throw notFound("Examination");
+  if ((exam.sessions ?? []).some((s) => STARTED.includes(s.status))) {
+    throw conflict("This examination has already started, so its questions are fixed.");
+  }
+  const ids = [...new Set(questionIds)];
+  const found = await Q.findAll({ where: { id: ids, status: "active" }, attributes: ["id", "subjectId"] });
+  const subjects = await ExamSubject.findAll({ where: { examId }, include: [{ model: Subject, as: "subject" }] });
+  subjects.sort((a, b) => (a.subject?.sortOrder ?? 0) - (b.subject?.sortOrder ?? 0));
+
+  const rows: { examId: number; questionId: number; subjectId: number; sortOrder: number }[] = [];
+  const picked = new Map<number, number>();
+  for (const s of subjects) {
+    const mine = ids.filter((id) => found.some((q) => q.id === id && q.subjectId === s.subjectId));
+    if (mine.length > s.questionCount) throw badRequest(`${s.subject?.name}: pick at most ${s.questionCount} questions.`);
+    picked.set(s.id, mine.length);
+    for (const questionId of mine) rows.push({ examId, questionId, subjectId: s.subjectId, sortOrder: rows.length + 1 });
+  }
+  const total = subjects.reduce((a, s) => a + s.questionCount, 0);
+
+  await sequelize.transaction(async (transaction) => {
+    for (const s of subjects) await s.update({ selectionMode: picked.get(s.id) ? "manual" : "random" }, { transaction });
+    await ExamQuestion.destroy({ where: { examId }, transaction });
+    await ExamQuestion.bulkCreate(rows, { transaction });
+    await exam.update({ paperGeneratedAt: rows.length === total ? new Date() : null }, { transaction });
+    await audit({ action: "exam.paper_saved", message: `Saved ${rows.length} of ${total} questions for ${exam.code}`, actor: admin, entityType: "exam", entityId: examId, ip, transaction });
+  });
+  return { saved: rows.length, total };
 }
 
 export async function duplicateExam(admin: User, id: number, ip: string) {

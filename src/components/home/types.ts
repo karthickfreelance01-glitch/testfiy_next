@@ -32,10 +32,20 @@ export interface UpSession {
   registrationOpen: boolean;
 }
 
+export interface Testimonial {
+  name: string;
+  exam: string;
+  review: string;
+  photoUrl: string | null;
+}
+
 export interface HomeData {
   institution: Institution;
   plans: Plan[];
   sessions: UpSession[];
+  /** Null when the administrator has hidden the statistics. */
+  stats: { students: number; questions: number; exams: number; assessments: number } | null;
+  testimonials: Testimonial[];
 }
 
 export const pad = (n: number) => String(Math.max(0, n)).padStart(2, "0");

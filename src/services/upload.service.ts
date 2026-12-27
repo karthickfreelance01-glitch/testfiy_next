@@ -11,9 +11,12 @@ import { IMAGE_TYPES } from "@/validations/auth";
  *   photos/     student photographs   (admins + the owning student)
  *   questions/  question diagrams     (any signed-in user)
  *   branding/   logo & signature      (public: printed on scorecards)
+ *   pdfs/       question PDFs         (admins + signed-in students when visible)
  */
 export const UPLOAD_ROOT = path.join(process.cwd(), "storage", "uploads");
-export type UploadFolder = "photos" | "questions" | "branding";
+export type UploadFolder = "photos" | "questions" | "branding" | "pdfs";
+
+const TYPES: Record<string, string> = { ".png": "image/png", ".webp": "image/webp", ".gif": "image/gif", ".pdf": "application/pdf" };
 
 const MAGIC: Record<string, (b: Buffer) => boolean> = {
   "image/jpeg": (b) => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff,
@@ -38,10 +41,10 @@ export async function readUpload(relative: string): Promise<{ data: Buffer; type
   const full = path.join(UPLOAD_ROOT, normalized);
   if (!full.startsWith(UPLOAD_ROOT + path.sep)) throw notFound("File");
   const folder = normalized.split(/[/\\]/)[0] as UploadFolder;
-  if (!["photos", "questions", "branding"].includes(folder)) throw notFound("File");
+  if (!["photos", "questions", "branding", "pdfs"].includes(folder)) throw notFound("File");
   try {
     const data = await fs.readFile(full);
-    return { data, type: full.endsWith(".png") ? "image/png" : "image/jpeg", folder };
+    return { data, type: TYPES[path.extname(full).toLowerCase()] ?? "image/jpeg", folder };
   } catch {
     throw notFound("File");
   }

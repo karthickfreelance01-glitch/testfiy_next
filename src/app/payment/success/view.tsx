@@ -19,7 +19,7 @@ export default function PaymentSuccessView() {
     <div className="min-h-screen bg-bg">
       <nav className="site-nav py-2">
         <div className="container-x">
-          <Brand name={inst?.shortName ?? "NEET Model"} sub={inst?.tagline ?? "Model Examination"} logoUrl={inst?.logoUrl} />
+          <Brand name={inst?.shortName ?? "TESTIFY"} sub={inst?.tagline ?? "Learn. Practice. Achieve."} logoUrl={inst?.logoUrl} />
         </div>
       </nav>
       <div className="container-x py-10" style={{ maxWidth: 860 }}>

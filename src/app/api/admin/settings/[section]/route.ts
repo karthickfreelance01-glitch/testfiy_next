@@ -8,7 +8,9 @@ import {
   savePayment,
   saveScorecard,
   saveSmtp,
+  saveWebsite,
   uploadBranding,
+  uploadTestimonialPhoto,
 } from "@/services/admin.service";
 import { sendTestSmtp } from "@/services/communication.service";
 import {
@@ -17,6 +19,7 @@ import {
   paymentSettingsSchema,
   scorecardSettingsSchema,
   smtpSettingsSchema,
+  websiteSettingsSchema,
 } from "@/validations/admin";
 
 type P = { section: string };
@@ -27,6 +30,8 @@ export const PUT = api<P>(
     switch (params.section) {
       case "institution":
         return saveInstitution(admin, await parseBody(req, institutionSettingsSchema), ip);
+      case "website":
+        return saveWebsite(admin, await parseBody(req, websiteSettingsSchema), ip);
       case "payment":
         return savePayment(admin, await parseBody(req, paymentSettingsSchema), ip);
       case "smtp":
@@ -48,11 +53,11 @@ export const POST = api<P>(
   async ({ params, req, user, ip }) => {
     if (params.section === "test-email") return sendTestSmtp(user!);
     if (params.section !== "branding") throw badRequest("Unknown settings action.");
-    const kind = z.enum(["logo", "signature"]).parse(req.nextUrl.searchParams.get("kind"));
+    const kind = z.enum(["logo", "signature", "testimonial"]).parse(req.nextUrl.searchParams.get("kind"));
     if (kind === "signature" && !can(user!.role, "scorecards.manage")) throw forbidden();
     const file = formFile(await req.formData(), "file");
     if (!file) throw badRequest("Choose an image to upload.");
-    return uploadBranding(user!, kind, file, ip);
+    return kind === "testimonial" ? uploadTestimonialPhoto(file) : uploadBranding(user!, kind, file, ip);
   },
   { auth: "admin", permission: "settings.manage" }
 );

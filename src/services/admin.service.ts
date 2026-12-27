@@ -14,7 +14,7 @@ import type {
   institutionSettingsSchema,
   paymentSettingsSchema,
   scorecardSettingsSchema,
-  smtpSettingsSchema,
+  smtpSettingsSchema, websiteSettingsSchema,
 } from "@/validations/admin";
 import { IMAGE_MAX_BYTES } from "@/validations/auth";
 import { audit } from "./audit.service";
@@ -27,16 +27,18 @@ import { deleteUpload, saveImage } from "./upload.service";
 
 export async function getAllSettings() {
   const e = env();
-  const [institution, payment, smtp, examRules, scorecard, plans] = await Promise.all([
+  const [institution, payment, smtp, examRules, scorecard, website, plans] = await Promise.all([
     getSetting("institution"),
     getSetting("payment"),
     getSetting("smtp"),
     getSetting("exam_rules"),
     getSetting("scorecard"),
+    getSetting("website"),
     db().Plan.findAll({ order: [["sortOrder", "ASC"]] }),
   ]);
   const fee = (code: string) => Number(plans.find((p) => p.code === code)?.price ?? 0);
   return {
+    website,
     institution,
     payment: {
       ...payment,
@@ -57,6 +59,23 @@ export async function saveInstitution(admin: User, input: z.infer<typeof institu
   const v = await setSetting("institution", input, admin.id);
   await audit({ action: "settings.institution", message: "Institution settings saved", actor: admin, ip });
   return v;
+}
+
+export async function saveWebsite(admin: User, input: z.infer<typeof websiteSettingsSchema>, ip: string) {
+  const before = await getSetting("website");
+  const v = await setSetting("website", input, admin.id);
+  // Remove photos that no testimonial uses any more (never the logo or signature).
+  const [inst, sc] = await Promise.all([getSetting("institution"), getSetting("scorecard")]);
+  const keep = new Set([...input.testimonials.map((t) => t.photoPath), inst.logoPath, sc.logoPath, sc.signaturePath]);
+  for (const t of before.testimonials) if (t.photoPath && !keep.has(t.photoPath)) await deleteUpload(t.photoPath);
+  await audit({ action: "settings.website", message: "Website content saved", actor: admin, ip });
+  return v;
+}
+
+/** Stores a testimonial photograph; it is attached when the website content is saved. */
+export async function uploadTestimonialPhoto(file: File) {
+  const path = await saveImage(file, "branding", IMAGE_MAX_BYTES);
+  return { path, url: `/api/files/${path}` };
 }
 
 export async function savePayment(admin: User, input: z.infer<typeof paymentSettingsSchema>, ip: string) {

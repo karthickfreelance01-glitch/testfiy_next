@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronLeft, ChevronRight, CircleAlert, Inbox, RefreshCw, Search, Stethoscope, Upload, type LucideIcon } from "lucide-react";
+import { ChevronLeft, ChevronRight, CircleAlert, Inbox, RefreshCw, Search, Upload, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useRef, useState, type ReactNode, type InputHTMLAttributes, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
 import { avatarColor, initials } from "@/lib/format";
@@ -43,12 +43,22 @@ export function UserCell({ name, sub, src, color }: { name: string; sub?: ReactN
   );
 }
 
-export function Brand({ light, sub = "Examination Portal", name = "NEET Model", logoUrl, href = "/" }: { light?: boolean; sub?: string; name?: string; logoUrl?: string | null; href?: string }) {
+/** The TESTIFY logo. A logo uploaded in Settings replaces it (shown with the institution name). */
+export function Brand({ light, sub = "Learn. Practice. Achieve.", name = "TESTIFY", logoUrl, href = "/" }: { light?: boolean; sub?: string; name?: string; logoUrl?: string | null; href?: string }) {
+  if (!logoUrl) {
+    return (
+      // The artwork has navy letters, so on dark backgrounds it sits on a white plate.
+      <Link href={href} className={`brand-logo ${light ? "on-dark" : ""}`}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/brand/testify-logo.png" alt={name} width={520} height={373} />
+      </Link>
+    );
+  }
   return (
     <Link href={href} className="brand" style={light ? { color: "#fff" } : undefined}>
       <span className="brand-mark">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        {logoUrl ? <img src={logoUrl} alt="" /> : <Stethoscope />}
+        <img src={logoUrl} alt="" />
       </span>
       <span>
         {name}

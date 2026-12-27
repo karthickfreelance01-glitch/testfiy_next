@@ -1,49 +1,94 @@
 "use client";
 
-import { ArrowRight, Award, Calendar, CircleCheck, Clock, Save, ShieldCheck, Timer, Trophy } from "lucide-react";
+import { ArrowRight, Sparkle } from "lucide-react";
 import Link from "next/link";
-import { useEffect } from "react";
-import { useApi, useNow } from "@/hooks/use-api";
-import { fmtClock, inr } from "@/lib/format";
-import { scrollToHash, scrollToSection } from "@/lib/scroll";
+import { Fragment, useEffect, useRef, useState } from "react";
+import { HeroArt } from "@/components/home/hero-art";
+import { Stage3D } from "@/components/home/hero-stage";
+import { Counter, MotionProvider, ScrollProgress } from "@/components/home/motion";
+import {
+  AboutSection,
+  ContactSection,
+  ExamsSection,
+  FaqSection,
+  FeesSection,
+  FinalCta,
+  HowSection,
+  ResultsSection,
+  ShowcaseSection,
+  StatsBand,
+  SubjectsSection,
+  TestimonialsSection,
+  WhySection,
+} from "@/components/home/sections";
+import type { HomeData } from "@/components/home/types";
 import { SiteFooter, SiteNav } from "@/components/site";
-import { Pill } from "@/components/ui";
-import { Floater, HeroStage, ParallaxTilt } from "@/components/home/hero-stage";
-import { Counter, MotionProvider, Reveal, ScrollProgress } from "@/components/home/motion";
-import { ContactSection, ExamsSection, FaqSection, FeaturesSection, PricingSection, ResultsSection, RulesSection, TimelineSection } from "@/components/home/sections";
-import { formatDuration, pad, sessionStart, type HomeData } from "@/components/home/types";
+import { useApi } from "@/hooks/use-api";
+import { scrollToHash, scrollToSection } from "@/lib/scroll";
 
-function HeroCountdown({ target }: { target: number }) {
-  const now = useNow(1000);
-  const s = Math.max(0, Math.floor((target - now) / 1000));
-  const parts: [string, number][] = [
-    ["Days", Math.floor(s / 86400)],
-    ["Hours", Math.floor((s % 86400) / 3600)],
-    ["Mins", Math.floor((s % 3600) / 60)],
-    ["Secs", s % 60],
-  ];
-  return (
-    <div className="hx-count" role="timer" aria-label="Time until the examination starts">
-      {parts.map(([label, v]) => (
-        <div key={label}>
-          <b>{pad(v)}</b>
-          <small>{label}</small>
-        </div>
-      ))}
-    </div>
-  );
+/** Words of the hero heading; the two highlighted ones get the gold gradient. */
+const HEADING = ["Your", "Journey", "to", "Medical", "Excellence", "Starts", "Here."];
+const HIGHLIGHT = new Set(["Medical", "Excellence"]);
+
+/**
+ * GSAP scroll effects: background parallax and the filling "How it works" line.
+ * GSAP is loaded after the page, and skipped for reduced-motion visitors.
+ */
+function useScrollEffects() {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const root = ref.current;
+    if (!root || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    let revert: (() => void) | undefined;
+    let cancelled = false;
+    void (async () => {
+      const [{ gsap }, { ScrollTrigger }] = await Promise.all([import("gsap"), import("gsap/ScrollTrigger")]);
+      if (cancelled) return;
+      gsap.registerPlugin(ScrollTrigger);
+      const ctx = gsap.context(() => {
+        root.querySelectorAll<HTMLElement>("[data-parallax]").forEach((el) => {
+          gsap.to(el, { yPercent: Number(el.dataset.parallax), ease: "none", scrollTrigger: { trigger: el.closest("section"), start: "top bottom", end: "bottom top", scrub: true } });
+        });
+        const line = root.querySelector<HTMLElement>("[data-line]");
+        if (line) {
+          gsap.fromTo(line, { "--fill": 0 }, { "--fill": 1, ease: "none", scrollTrigger: { trigger: line.parentElement, start: "top 80%", end: "bottom 45%", scrub: true } });
+        }
+      }, root);
+      // Sections grow when the live data arrives, which moves the trigger points.
+      const resize = new ResizeObserver(() => ScrollTrigger.refresh());
+      resize.observe(root);
+      revert = () => {
+        resize.disconnect();
+        ctx.revert();
+      };
+    })();
+    return () => {
+      cancelled = true;
+      revert?.();
+    };
+  }, []);
+  return ref;
 }
 
 export default function HomeView() {
   const home = useApi<HomeData>("/api/public/home");
   const { data } = home;
   const inst = data?.institution;
-  const sessions = data?.sessions ?? [];
-  const next = sessions.find((s) => s.status !== "draft") ?? sessions[0];
-  const featured = data?.plans.find((p) => p.isFeatured) ?? data?.plans[0];
-  const year = new Date().getFullYear();
+  const brand = inst?.shortName ?? "TESTIFY";
+  const loading = home.loading && !data;
+  const upcoming = (data?.sessions ?? [])
+    .filter((s) => !["ended", "completed", "draft"].includes(s.status))
+    .sort((a, b) => a.scheduledDate.localeCompare(b.scheduledDate));
+  const next = upcoming.find((s) => s.status !== "live");
+  const root = useScrollEffects();
+  // The splash plays once; it is removed so it does not replay when navigating back.
+  const [intro, setIntro] = useState(true);
+  useEffect(() => {
+    const t = window.setTimeout(() => setIntro(false), 900);
+    return () => window.clearTimeout(t);
+  }, []);
 
-  // Arriving with a hash (e.g. /#exams from another page or an old bookmark): scroll there, then clean the address bar.
+  // Arriving with a hash (e.g. /#exams from another page): scroll there, then clean the address bar.
   useEffect(() => {
     const hash = window.location.hash;
     if (!hash) return;
@@ -53,152 +98,94 @@ export default function HomeView() {
 
   return (
     <MotionProvider>
+      {intro && (
+        <div className="page-intro" aria-hidden>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/brand/testify-logo.png" alt="" width={220} height={157} />
+        </div>
+      )}
       <ScrollProgress />
-      <SiteNav inst={inst} onHome />
+      <SiteNav
+        inst={inst}
+        onHome
+        note={next ? `Next examination: ${next.exam.title}, ${new Date(`${next.scheduledDate}T00:00:00`).toLocaleDateString("en-IN", { day: "numeric", month: "long" })}` : undefined}
+      />
 
-      {/* ------------------------------------------------------- Hero */}
-      <section className="hx-hero" id="home">
-        <span className="hero-orb hero-orb-a" aria-hidden />
-        <span className="hero-orb hero-orb-b" aria-hidden />
-        <span className="hx-grid" aria-hidden />
-        <div className="container-x grid lg:grid-cols-12 gap-10 items-center">
-          <div className="lg:col-span-6">
-            <Reveal y={16}>
-              <div className="hx-badge mb-6">
-                <b>
-                  {year}–{String(year + 1).slice(2)}
-                </b>
-                NEET (UG) Model Examination Series
-              </div>
-            </Reveal>
-            <Reveal delay={0.08}>
-              <h1 className="mb-6">
-                Practice Like the <span className="grad-text">Real NEET</span>, on a <span className="grad-text">Live Exam Platform.</span>
+      <div ref={root}>
+        <section className="xhero" id="home">
+          <span className="blob blob-a" data-parallax="40" aria-hidden />
+          <span className="blob blob-b" data-parallax="-25" aria-hidden />
+          <span className="particles" aria-hidden>
+            {Array.from({ length: 18 }, (_, i) => (
+              <i key={i} style={{ left: `${(i * 37) % 100}%`, top: `${(i * 53) % 100}%`, animationDelay: `${(i % 6) * -1.3}s`, animationDuration: `${7 + (i % 5)}s` }} />
+            ))}
+          </span>
+          <div className="container-x grid lg:grid-cols-2 gap-8 items-center">
+            <div>
+              <span className="xbadge">
+                <Sparkle /> YOUR FUTURE STARTS HERE
+              </span>
+              <h1>
+                {HEADING.map((word, i) => (
+                  <Fragment key={word}>
+                    <span className={`word ${HIGHLIGHT.has(word) ? "gold" : ""}`} style={{ animationDelay: `${0.25 + i * 0.09}s` }}>
+                      {word}
+                    </span>{" "}
+                  </Fragment>
+                ))}
               </h1>
-            </Reveal>
-            <Reveal delay={0.16}>
-              <p className="lead mb-8">Full-length 720-mark model examinations conducted live, with server-controlled timing, instant automatic evaluation, all-India-style ranks and a downloadable NEET-style scorecard.</p>
-            </Reveal>
-            <Reveal delay={0.24}>
+              <p className="xlead">Prepare, practice and evaluate your performance with {brand}&apos;s professional online examination platform.</p>
               <div className="flex flex-wrap gap-3 mb-10">
-                <Link href="/register" className="btn btn-hx btn-lg">
-                  Register for Model Exam <ArrowRight />
+                <Link href="/register" className="btn btn-gold btn-lg btn-shine">
+                  Register Now <ArrowRight />
                 </Link>
-                <a href="#exams" className="btn btn-glass btn-lg" onClick={(e) => scrollToHash(e, "#exams")}>
-                  <Calendar /> View Schedule
+                <a href="#exams" className="btn btn-outline-navy btn-lg" onClick={(e) => scrollToHash(e, "#exams")}>
+                  Explore Examinations
                 </a>
               </div>
-            </Reveal>
-            <Reveal delay={0.32}>
-              <div className="hx-stats">
-                <div className="hx-stat">
-                  <div className="n">{sessions.length ? <Counter to={sessions.length} /> : "—"}</div>
-                  <div className="t">Upcoming examinations</div>
+              <div className="xfacts">
+                <div>
+                  <b>
+                    <Counter to={180} />
+                  </b>
+                  <span>Questions</span>
                 </div>
-                <div className="hx-stat">
-                  <div className="n">
-                    <Counter to={next?.exam.totalQuestions ?? 180} />
-                  </div>
-                  <div className="t">Questions per test</div>
+                <div>
+                  <b>
+                    <Counter to={720} />
+                  </b>
+                  <span>Total marks</span>
                 </div>
-                <div className="hx-stat">
-                  <div className="n">
-                    <Counter to={next?.exam.totalMarks ?? 720} />
-                  </div>
-                  <div className="t">Maximum marks</div>
+                <div>
+                  <b>
+                    <Counter to={200} />
+                  </b>
+                  <span>Minutes</span>
+                </div>
+                <div>
+                  <b>+4 / −1</b>
+                  <span>Marking</span>
                 </div>
               </div>
-            </Reveal>
+            </div>
+            <Stage3D variant="hero" label="A laptop showing an online examination, with a graduation cap, DNA strand and stethoscope" className="stage-hero" fallback={<HeroArt />} />
           </div>
+        </section>
 
-          <div className="lg:col-span-6">
-            <HeroStage>
-              <ParallaxTilt className="hx-card-wrap">
-                <div className="hx-card glass">
-                  <div className="hx-card-top">
-                    <div className="flex justify-between items-center relative z-[1]">
-                      <span className="ls-up" style={{ color: "#9fb4dc" }}>
-                        Next live examination
-                      </span>
-                      <Pill live>{next?.status === "live" ? "LIVE NOW" : "LIVE SOON"}</Pill>
-                    </div>
-                    <h4>{next?.exam.title ?? (home.loading ? "Loading…" : "No examination scheduled")}</h4>
-                    {next && (
-                      <div className="meta">
-                        {next.batch.name} · {new Date(`${next.scheduledDate}T00:00:00`).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", year: "numeric" })} · {fmtClock(next.startTime)} IST
-                      </div>
-                    )}
-                  </div>
-                  <div className="hx-card-body">
-                    {next && <HeroCountdown target={sessionStart(next)} />}
-                    <div className="hx-mini">
-                      <span>
-                        <Clock /> {next ? formatDuration(next.exam.durationMinutes) : "3h 20m"}
-                      </span>
-                      <span>
-                        <Award /> {next?.exam.totalMarks ?? 720} marks (+{next?.exam.positiveMarks ?? 4} / −{next?.exam.negativeMarks ?? 1})
-                      </span>
-                      <span>
-                        <Timer /> Server-controlled timer
-                      </span>
-                      <span>
-                        <Save /> Answers auto-save
-                      </span>
-                    </div>
-                    <Link href="/register" className="btn btn-hx w-full">
-                      Reserve your seat{featured ? ` — ${inr(featured.price)}` : ""}
-                    </Link>
-                  </div>
-                </div>
-              </ParallaxTilt>
-
-              <Floater className="hx-pos-a hidden sm:block" depth={26}>
-                <div className="hx-chip glass">
-                  <span className="ico ico-green">
-                    <CircleCheck />
-                  </span>
-                  <div>
-                    <b>Instant results</b>
-                    <small>Evaluated the moment the exam ends</small>
-                  </div>
-                </div>
-              </Floater>
-              <Floater className="hx-pos-b hidden sm:block" depth={34} delay={1.2}>
-                <div className="hx-chip glass">
-                  <span className="ico ico-violet">
-                    <Trophy />
-                  </span>
-                  <div>
-                    <b>Batch & overall rank</b>
-                    <small>With NTA-style percentile</small>
-                  </div>
-                </div>
-              </Floater>
-              <Floater className="hx-pos-c" depth={20} delay={2.1}>
-                <div className="hx-chip glass">
-                  <span className="ico ico-teal">
-                    <ShieldCheck />
-                  </span>
-                  <div>
-                    <b>Real exam environment</b>
-                    <small>Palette · review · sections</small>
-                  </div>
-                </div>
-              </Floater>
-            </HeroStage>
-          </div>
-        </div>
-      </section>
-
-      <ExamsSection sessions={sessions} loading={home.loading && !data} error={!!home.error && !data} onRetry={home.refetch} />
-      <RulesSection next={next} />
-      <FeaturesSection />
-      <TimelineSection />
-      <ResultsSection />
-      <PricingSection plans={data?.plans ?? []} />
-      <FaqSection inst={inst} />
-      <ContactSection inst={inst} />
-
+        <StatsBand stats={data?.stats} loading={loading} />
+        <AboutSection brand={brand} />
+        <ExamsSection sessions={upcoming.slice(0, 3)} loading={loading} error={!!home.error && !data} onRetry={home.refetch} />
+        <WhySection brand={brand} />
+        <HowSection />
+        <SubjectsSection />
+        <ShowcaseSection />
+        <ResultsSection />
+        <FeesSection plans={data?.plans ?? []} />
+        <TestimonialsSection items={data?.testimonials ?? []} />
+        <FaqSection />
+        <ContactSection inst={inst} />
+        <FinalCta brand={brand} />
+      </div>
       <SiteFooter inst={inst} />
     </MotionProvider>
   );

@@ -2,6 +2,7 @@ import "server-only";
 import { Op, fn, col, type WhereOptions } from "sequelize";
 import type { z } from "zod";
 import { parseCsv } from "@/lib/csv";
+import { parseXlsx } from "@/lib/xlsx";
 import { badRequest, conflict, notFound } from "@/lib/errors";
 import { db, type Question, type User } from "@/models";
 import type { questionSchema, topicSchema } from "@/validations/admin";
@@ -191,7 +192,7 @@ const toColumns = (input: QuestionInput) => ({
 
 export async function createQuestion(admin: User, input: QuestionInput, image: File | null, ip: string) {
   await checkTopic(input.subjectId, input.topicId);
-  const imagePath = image && image.size ? await saveImage(image, "questions", IMAGE_MAX_BYTES) : null;
+  const imagePath = image && image.size ? await saveImage(image, "questions", IMAGE_MAX_BYTES) : await libraryImage(input.imagePath);
   try {
     const q = await db().Question.create({
       ...toColumns(input),
@@ -202,7 +203,7 @@ export async function createQuestion(admin: User, input: QuestionInput, image: F
     await audit({ action: "question.created", message: `Added question ${q.code}`, actor: admin, entityType: "question", entityId: q.id, ip });
     return getQuestion(q.id);
   } catch (err) {
-    await deleteUpload(imagePath);
+    await releaseImage(imagePath);
     throw err;
   }
 }
@@ -217,12 +218,29 @@ export async function updateQuestion(admin: User, id: number, input: QuestionInp
   }
   let imagePath = q.imagePath;
   if (image && image.size) imagePath = await saveImage(image, "questions", IMAGE_MAX_BYTES);
+  else if (input.imagePath) imagePath = await libraryImage(input.imagePath);
   else if (removeImage) imagePath = null;
   const old = q.imagePath;
   await q.update({ ...toColumns(input), imagePath });
-  if (old && old !== imagePath) await deleteUpload(old);
+  if (old && old !== imagePath) await releaseImage(old);
   await audit({ action: "question.updated", message: `Updated question ${q.code}`, actor: admin, entityType: "question", entityId: q.id, ip });
   return getQuestion(id);
+}
+
+/** An image chosen from the library must still exist there. */
+async function libraryImage(imagePath: string | null | undefined): Promise<string | null> {
+  if (!imagePath) return null;
+  const image = await db().QuestionImage.findOne({ where: { filePath: imagePath } });
+  if (!image) throw badRequest("Choose an image from Question Images.", { imagePath: "Image not found" });
+  return image.filePath;
+}
+
+/** Delete an image file only when neither the library nor another question uses it. */
+async function releaseImage(imagePath: string | null | undefined) {
+  if (!imagePath) return;
+  const { QuestionImage, Question: Q } = db();
+  if ((await QuestionImage.count({ where: { filePath: imagePath } })) || (await Q.count({ where: { imagePath } }))) return;
+  await deleteUpload(imagePath);
 }
 
 async function isInPublishedExam(questionId: number) {
@@ -245,7 +263,7 @@ export async function deleteQuestion(admin: User, id: number, ip: string) {
   }
   await ExamQuestion.destroy({ where: { questionId: id } });
   await q.destroy();
-  await deleteUpload(q.imagePath);
+  await releaseImage(q.imagePath);
   await audit({ action: "question.deleted", message: `Deleted question ${q.code}`, actor: admin, entityType: "question", entityId: id, level: "warning", ip });
   return { archived: false };
 }
@@ -264,11 +282,12 @@ export const IMPORT_COLUMNS = [
   "positive_marks",
   "negative_marks",
   "explanation",
+  "question_image",
 ] as const;
 
 export const IMPORT_SAMPLE_ROWS = [
-  ["Physics", "Laws of Motion", "Medium", "A block of mass 2 kg rests on a rough inclined plane of angle 30°. The frictional force acting on it is", "9.8 N", "19.6 N", "4.9 N", "Zero", "A", "4", "1", "f = mg sin θ = 2 × 9.8 × 0.5 = 9.8 N"],
-  ["Zoology", "Human Physiology", "Easy", "Which part of the nephron is impermeable to water?", "Descending limb of loop of Henle", "Ascending limb of loop of Henle", "Collecting duct", "PCT", "B", "4", "1", ""],
+  ["Physics", "Laws of Motion", "Medium", "A block of mass 2 kg rests on a rough inclined plane of angle 30°. The frictional force acting on it is", "9.8 N", "19.6 N", "4.9 N", "Zero", "A", "4", "1", "f = mg sin θ = 2 × 9.8 × 0.5 = 9.8 N", ""],
+  ["Zoology", "Human Physiology", "Easy", "Which part of the nephron is impermeable to water?", "Descending limb of loop of Henle", "Ascending limb of loop of Henle", "Collecting duct", "PCT", "B", "4", "1", "", ""],
 ];
 
 const SUBJECT_ALIASES: Record<string, string> = {
@@ -285,39 +304,82 @@ const SUBJECT_ALIASES: Record<string, string> = {
   "biology (zoology)": "ZOO",
 };
 
-export async function importQuestions(admin: User, file: File, ip: string) {
-  if (!/\.csv$/i.test(file.name)) {
-    throw badRequest("Upload a .csv file. In Excel use File › Save As › CSV UTF-8, then upload it here.");
-  }
+export interface ImportRow {
+  row: number;
+  subject: string;
+  topic: string;
+  difficulty: string;
+  question: string;
+  answer: string;
+  marks: string;
+  imageUrl: string | null;
+  problem: string | null;
+}
+
+async function readSheet(file: File): Promise<string[][]> {
+  if (!/\.(csv|xlsx)$/i.test(file.name)) throw badRequest("Upload an .xlsx or .csv file.");
   if (file.size > 5 * 1024 * 1024) throw badRequest("The file must be 5 MB or smaller.");
-  const rows = parseCsv(await file.text());
+  if (/\.csv$/i.test(file.name)) return parseCsv(await file.text());
+  try {
+    return parseXlsx(Buffer.from(await file.arrayBuffer()));
+  } catch {
+    throw badRequest("The Excel file could not be read. Save it again as .xlsx or CSV UTF-8.");
+  }
+}
+
+/** Check every row of an import file; with `check` nothing is saved. */
+export async function importQuestions(admin: User, file: File, ip: string, check = false) {
+  const rows = await readSheet(file);
   if (rows.length < 2) throw badRequest("The file has no question rows.");
-  const header = rows[0].map((h) => h.trim().toLowerCase().replace(/\s+/g, "_"));
-  const missing = IMPORT_COLUMNS.filter((c) => !header.includes(c) && c !== "explanation");
+  const header = rows[0].map((h) => h.replace(/^\uFEFF/, "").trim().toLowerCase().replace(/\s+/g, "_"));
+  const missing = IMPORT_COLUMNS.filter((c) => !header.includes(c) && c !== "explanation" && c !== "question_image");
   if (missing.length) throw badRequest(`Missing column(s): ${missing.join(", ")}`);
   const idx = (c: string) => header.indexOf(c);
 
-  const { Subject, Topic, sequelize } = db();
+  const { Subject, Topic, Question: Q, QuestionImage, sequelize } = db();
   const subjects = await Subject.findAll();
   const topics = await Topic.findAll();
-  const skipped: { row: number; reason: string }[] = [];
+  const images = await QuestionImage.findAll();
+  const seen = new Set((await Q.findAll({ attributes: ["questionText", "imagePath"] })).map((q) => `${q.questionText.trim().toLowerCase()}|${q.imagePath ?? ""}`));
+
+  const found: ImportRow[] = [];
   let added = 0;
 
   for (let r = 1; r < rows.length; r++) {
     const cell = (c: string) => (idx(c) >= 0 ? (rows[r][idx(c)] ?? "").trim() : "");
+    // The image column takes the library path or just the file name.
+    const wanted = cell("question_image").replace(/\\/g, "/").split("/").pop()!.toLowerCase();
+    const image = wanted ? images.find((i) => i.name.toLowerCase() === wanted) : undefined;
+    const answer = cell("correct_answer").toUpperCase();
+    const line: ImportRow = {
+      row: r + 1,
+      subject: cell("subject"),
+      topic: cell("topic"),
+      difficulty: cell("difficulty"),
+      question: cell("question"),
+      answer,
+      marks: `+${cell("positive_marks") || 4} / −${cell("negative_marks") || 1}`,
+      imageUrl: image ? `/api/files/${image.filePath}` : null,
+      problem: null,
+    };
+    found.push(line);
+
     const code = SUBJECT_ALIASES[cell("subject").toLowerCase()];
     const subject = subjects.find((s) => s.code === code);
     if (!subject) {
-      skipped.push({ row: r + 1, reason: `Unknown subject "${cell("subject")}"` });
+      line.problem = `Unknown subject "${cell("subject")}"`;
       continue;
     }
     const topic = topics.find((t) => t.subjectId === subject.id && t.name.toLowerCase() === cell("topic").toLowerCase());
     if (!topic) {
-      skipped.push({ row: r + 1, reason: `Unknown topic "${cell("topic")}" for ${subject.name}` });
+      line.problem = `Unknown topic "${cell("topic")}" for ${subject.name}`;
       continue;
     }
-    const answer = cell("correct_answer").toUpperCase();
-    const correct = "ABCD".indexOf(answer.length === 1 ? answer : "X");
+    if (wanted && !image) {
+      line.problem = "Image not found. Upload it under Question Images first.";
+      continue;
+    }
+    const options = [cell("option_a"), cell("option_b"), cell("option_c"), cell("option_d")];
     const parsed = questionValidator.safeParse({
       subjectId: subject.id,
       topicId: topic.id,
@@ -325,25 +387,40 @@ export async function importQuestions(admin: User, file: File, ip: string) {
       status: "active",
       title: cell("question").slice(0, 120),
       questionText: cell("question"),
-      options: [cell("option_a"), cell("option_b"), cell("option_c"), cell("option_d")],
-      correctOption: correct,
+      options,
+      correctOption: "ABCD".indexOf(answer.length === 1 ? answer : "X"),
       positiveMarks: cell("positive_marks") || 4,
       negativeMarks: cell("negative_marks") || 1,
       explanation: cell("explanation") || null,
     });
     if (!parsed.success) {
       const issue = parsed.error.issues[0];
-      skipped.push({ row: r + 1, reason: issue.path[0] === "correctOption" ? "correct_answer must be A, B, C or D" : issue.message });
+      line.problem = issue.path[0] === "correctOption" ? "correct_answer must be A, B, C or D" : issue.message;
       continue;
     }
-    await sequelize.transaction(async (transaction) => {
-      await db().Question.create(
-        { ...toColumns(parsed.data), code: await nextQuestionCode(subject.id), imagePath: null, createdBy: admin.id },
-        { transaction }
-      );
-    });
-    added++;
+    if (new Set(options.map((o) => o.toLowerCase())).size < 4) {
+      line.problem = "Two options are the same";
+      continue;
+    }
+    const key = `${cell("question").toLowerCase()}|${image?.filePath ?? ""}`;
+    if (seen.has(key)) {
+      line.problem = "This question is already in the bank or earlier in the file";
+      continue;
+    }
+    seen.add(key);
+    if (!check) {
+      await sequelize.transaction(async (transaction) => {
+        await Q.create(
+          { ...toColumns(parsed.data), code: await nextQuestionCode(subject.id), imagePath: image?.filePath ?? null, createdBy: admin.id },
+          { transaction }
+        );
+      });
+      added++;
+    }
   }
-  await audit({ action: "question.imported", message: `Imported ${added} question(s); ${skipped.length} row(s) skipped`, actor: admin, entityType: "question", meta: { skipped: skipped.slice(0, 50) }, ip });
-  return { added, skipped };
+  const skipped = found.filter((l) => l.problem).map((l) => ({ row: l.row, reason: l.problem! }));
+  if (!check) {
+    await audit({ action: "question.imported", message: `Imported ${added} question(s); ${skipped.length} row(s) skipped`, actor: admin, entityType: "question", meta: { skipped: skipped.slice(0, 50) }, ip });
+  }
+  return { added, skipped, rows: found, valid: found.length - skipped.length };
 }

@@ -193,9 +193,10 @@ export async function studentDashboard(user: User, student: Student) {
   const plan = student.planId ? await Plan.findByPk(student.planId) : null;
   const batch = student.batchId ? await Batch.findByPk(student.batchId) : null;
 
-  const sessions = student.batchId
+  const assigned = (await db().SessionStudent.findAll({ where: { studentId: student.id } })).map((x) => x.sessionId);
+  const sessions = student.batchId || assigned.length
     ? await ES.findAll({
-        where: { batchId: student.batchId, status: { [Op.ne]: "ended" } },
+        where: { [Op.or]: [...(student.batchId ? [{ batchId: student.batchId }] : []), { id: assigned }], status: { [Op.ne]: "ended" } },
         include: [{ model: Exam, as: "exam", include: [{ model: ExamSubject, as: "subjects" }] }, { model: Batch, as: "batch" }],
         order: [["scheduledDate", "ASC"]],
       })

@@ -93,10 +93,10 @@ export default function PaymentView() {
           order_id: d.order!.orderId,
           amount: Math.round(d.order!.amount * 100),
           currency: "INR",
-          name: inst?.name ?? "NEET Model Examination",
+          name: inst?.name ?? "TESTIFY",
           description: d.order!.description ?? "Examination fee",
           prefill: { name: d.student!.name, email: d.student!.email, contact: d.student!.mobile },
-          theme: { color: "#0b2558" },
+          theme: { color: "#071D3B" },
           handler: async (resp: { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string }) => {
             try {
               const r = await http.post<{ status: string }>("/api/payment/verify", resp);
@@ -121,7 +121,7 @@ export default function PaymentView() {
     <div className="min-h-screen bg-bg">
       <nav className="site-nav py-2">
         <div className="container-x flex items-center justify-between">
-          <Brand name={inst?.shortName ?? "NEET Model"} sub={inst?.tagline ?? "Model Examination"} logoUrl={inst?.logoUrl} />
+          <Brand name={inst?.shortName ?? "TESTIFY"} sub={inst?.tagline ?? "Learn. Practice. Achieve."} logoUrl={inst?.logoUrl} />
           <span className="text-sm text-ink-3 flex items-center gap-1">
             <Lock className="w-4 h-4 text-teal" /> Secure checkout
           </span>

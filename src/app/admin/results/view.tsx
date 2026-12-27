@@ -227,7 +227,10 @@ function SessionResults({ sessionId, options, onPick, onStatus }: { sessionId: n
                       {r.percentile !== null ? Number(r.percentile).toFixed(2) : "—"}
                       {r.qualified && <Pill tone="green" className="ml-1">Q</Pill>}
                     </td>
-                    <td className="text-end">
+                    <td className="text-end whitespace-nowrap">
+                      <Link href={`/admin/results/answers?session=${sessionId}&result=${r.id}`} className="btn btn-ghost btn-sm mr-1">
+                        Answers
+                      </Link>
                       <Link href={`/scorecard/${r.id}`} className="btn btn-ghost btn-sm" title="Scorecard">
                         <FileText />
                       </Link>

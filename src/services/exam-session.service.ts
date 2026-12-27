@@ -36,18 +36,19 @@ async function loadSession(id: number) {
   return s;
 }
 
-/** Students who sit this session: the batch's paid, non-blocked students. */
-async function sessionStudents(batchId: number) {
-  const { Student: S, User: U } = db();
+/** Students who sit this session: the batch's and the individually assigned ones (paid, not blocked). */
+async function sessionStudents(session: ExamSession) {
+  const { Student: S, User: U, SessionStudent } = db();
+  const extra = (await SessionStudent.findAll({ where: { sessionId: session.id } })).map((x) => x.studentId);
   return S.findAll({
-    where: { batchId, paymentStatus: "paid" },
+    where: { [Op.or]: [{ batchId: session.batchId }, { id: extra }], paymentStatus: "paid" },
     include: [{ model: U, as: "user", required: true, where: { status: { [Op.in]: ["active", "pending"] } } }],
     order: [["regNo", "ASC"]],
   });
 }
 
 async function tellStudents(session: ExamSession, n: { type: string; title: string; message: string; icon: string; tone: string; link?: string }) {
-  const students = await sessionStudents(session.batchId);
+  const students = await sessionStudents(session);
   await notifyUsers(students.map((s) => s.userId), { ...n, link: n.link ?? "/student/exams" });
   return students;
 }
@@ -249,7 +250,7 @@ export type MonitorState = "Not Started" | "Attempting" | "Submitted" | "Disconn
 export async function monitorSession(s: ExamSession) {
   const { ExamAttempt, ExamQuestion, sequelize } = db();
   const [students, attempts, paperSize] = await Promise.all([
-    sessionStudents(s.batchId),
+    sessionStudents(s),
     ExamAttempt.findAll({ where: { sessionId: s.id } }),
     ExamQuestion.count({ where: { examId: s.examId } }),
   ]);

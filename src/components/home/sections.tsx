@@ -1,367 +1,317 @@
 "use client";
 
+import { AnimatePresence, m, useInView, useReducedMotion, useScroll, useTransform } from "framer-motion";
 import {
-  ArrowRight, Award, BadgeCheck, Bell, BookOpen, CalendarDays, ChartNoAxesCombined, ChevronDown, CircleCheckBig, Clock, ClipboardList, CloudUpload,
-  Download, Eye, Headphones, ListOrdered, Lock, MapPin, Mail, MonitorCheck, Phone, Radio, Send, ShieldCheck, Table, Target, Timer, Trophy, UserPlus, Users, Zap,
+  ArrowRight,
+  BadgeCheck,
+  BarChart3,
+  CalendarDays,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  CircleCheck,
+  CircleHelp,
+  ClipboardList,
+  Clock,
+  Download,
+  FileText,
+  GraduationCap,
+  Headphones,
+  ListOrdered,
+  Mail,
+  MapPin,
+  MonitorCheck,
+  Phone,
+  Quote,
+  Radio,
+  ShieldCheck,
+  Timer,
+  Users,
+  X,
   type LucideIcon,
 } from "lucide-react";
-import { AnimatePresence, m } from "framer-motion";
 import Link from "next/link";
-import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useToast } from "@/components/providers";
+import type { Institution } from "@/components/site";
+import { Field, Input, LoadingBlock, Pill, StatusPill, Textarea } from "@/components/ui";
 import { useAction } from "@/hooks/use-api";
 import { http, type ApiClientError } from "@/lib/client";
 import { fmtClock, inr } from "@/lib/format";
 import { scrollToHash } from "@/lib/scroll";
-import { useToast } from "@/components/providers";
-import type { Institution } from "@/components/site";
-import { ErrorState, Field, Input, Modal, Pill, Progress, Textarea } from "@/components/ui";
+import { Stage3D } from "./hero-stage";
 import { Counter, Reveal, Stagger, StaggerItem, TiltCard } from "./motion";
-import { formatDuration, pad, phaseOf, type Plan, type UpSession } from "./types";
+import type { HomeData, Plan, Testimonial, UpSession } from "./types";
 
-function SectionHead({ eyebrow, title, text }: { eyebrow: string; title: string; text?: string }) {
+const day = (iso: string) => new Date(`${iso}T00:00:00`);
+const longDate = (iso: string) => day(iso).toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+
+function Head({ eyebrow, title, text, light }: { eyebrow: string; title: string; text?: string; light?: boolean }) {
   return (
-    <Reveal className="hx-head">
-      <span className="hx-eyebrow">{eyebrow}</span>
-      <h2>{title}</h2>
-      {text && <p>{text}</p>}
+    <Reveal>
+      <div className={`sec-head ${light ? "light" : ""}`}>
+        <span className="sec-eyebrow">{eyebrow}</span>
+        <h2>{title}</h2>
+        {text && <p>{text}</p>}
+      </div>
     </Reveal>
   );
 }
 
-/* ============================================================ exams */
-const PHASE_LABEL = { live: "Ongoing", upcoming: "Upcoming", ended: "Completed" } as const;
+/* ------------------------------------------------------------ statistics */
+const STATS = [
+  ["students", "Registered Students", Users],
+  ["questions", "Questions Available", CircleHelp],
+  ["exams", "Model Examinations", ClipboardList],
+  ["assessments", "Successful Assessments", BadgeCheck],
+] as const;
 
-export function ExamsSection({ sessions, loading, error, onRetry }: { sessions: UpSession[]; loading: boolean; error: boolean; onRetry: () => void }) {
-  const [detail, setDetail] = useState<UpSession | null>(null);
+/** Live database counts (or the figures set in Settings → Website). */
+export function StatsBand({ stats, loading }: { stats?: HomeData["stats"]; loading: boolean }) {
+  if (!loading && !stats) return null;
   return (
-    <section className="hx-section alt" id="exams">
+    <section className="stats-band" aria-label="TESTIFY in numbers">
       <div className="container-x">
-        <SectionHead eyebrow="Examination Calendar" title="Upcoming model examinations" text="Each examination is conducted live for its assigned batch. Register early. Seats per batch are limited." />
-        <Reveal className="flex flex-wrap justify-center gap-2 mb-8">
-          <Pill tone="teal" dot>
-            Upcoming
-          </Pill>
-          <Pill live>Ongoing</Pill>
-          <Pill tone="gray" dot>
-            Completed
-          </Pill>
-        </Reveal>
+        <div className="stats-panel">
+          {STATS.map(([key, label, Icon]) => (
+            <div key={key} className="stat-item">
+              <span className="stat-icon">
+                <Icon />
+              </span>
+              <b>{stats ? <Counter key={stats[key]} to={stats[key]} /> : "—"}</b>
+              <small>{label}</small>
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
 
-        {loading ? (
-          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {[0, 1, 2].map((i) => (
-              <div key={i} className="ex-skel" />
+/* ----------------------------------------------------------------- about */
+const ABOUT = [
+  "Structured examination preparation",
+  "Real-time online examinations",
+  "Subject-wise assessment",
+  "Instant evaluation",
+  "Performance tracking",
+  "Downloadable scorecards",
+];
+
+export function AboutSection({ brand }: { brand: string }) {
+  return (
+    <section className="sec" id="about">
+      <div className="container-x grid lg:grid-cols-2 gap-12 items-center">
+        <Reveal>
+          <span className="sec-eyebrow">About {brand}</span>
+          <h2 className="sec-title">Smarter Preparation. Better Performance.</h2>
+          <p className="text-ink-2 mb-6">
+            {brand} is an online examination and assessment platform for medical entrance students. You write full-length model examinations on the NEET (UG) pattern, at a fixed time, with the rest of your batch, and then see exactly where you stand.
+          </p>
+          <ul className="grid sm:grid-cols-2 gap-3 mb-8">
+            {ABOUT.map((a) => (
+              <li key={a} className="check-item">
+                <CircleCheck />
+                {a}
+              </li>
             ))}
-          </div>
+          </ul>
+          <a href="#exams" className="btn btn-navy btn-lg btn-shine" onClick={(e) => scrollToHash(e, "#exams")}>
+            See upcoming examinations <ArrowRight />
+          </a>
+        </Reveal>
+        <Reveal delay={0.1}>
+          <Stage3D
+            variant="about"
+            label="Books, a graduation cap, a DNA strand and molecules"
+            className="stage-about"
+            fallback={
+              <span className="fallback-badge">
+                <GraduationCap />
+              </span>
+            }
+          />
+        </Reveal>
+      </div>
+    </section>
+  );
+}
+
+/* ---------------------------------------------------------- examinations */
+export function ExamsSection({ sessions, loading, error, onRetry }: { sessions: UpSession[]; loading: boolean; error: boolean; onRetry: () => void }) {
+  const [open, setOpen] = useState<UpSession | null>(null);
+  return (
+    <section className="sec soft" id="exams">
+      <div className="container-x">
+        <Head eyebrow="Schedule" title="Upcoming Examinations" text="Each examination is held live for its batch. Register before the date to get your place." />
+        {loading ? (
+          <LoadingBlock className="min-h-[16rem]" />
         ) : error ? (
-          <ErrorState error={null} onRetry={onRetry} />
-        ) : sessions.length === 0 ? (
-          <p className="text-center text-ink-3">The examination calendar will be announced soon.</p>
+          <p className="text-center text-ink-3">
+            The examination list could not be loaded.{" "}
+            <button type="button" className="btn btn-ghost btn-sm" onClick={onRetry}>
+              Try again
+            </button>
+          </p>
+        ) : !sessions.length ? (
+          <p className="text-center text-ink-3">New examinations will be announced here.</p>
         ) : (
           <Stagger className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {sessions.map((s) => (
-              <StaggerItem key={s.id}>
-                <ExamCard s={s} onDetails={() => setDetail(s)} />
-              </StaggerItem>
-            ))}
+            {sessions.map((s) => {
+              const d = day(s.scheduledDate);
+              return (
+                <StaggerItem key={s.id} className="h-full">
+                  <TiltCard className="h-full">
+                    <article className={`xcard ${s.status === "live" ? "is-live" : ""}`}>
+                      <div className="flex gap-3 items-start mb-4">
+                        <div className="date-chip">
+                          <div className="d">{d.getDate()}</div>
+                          <div className="m">{d.toLocaleDateString("en-GB", { month: "short" })}</div>
+                        </div>
+                        <div>
+                          <StatusPill status={s.status === "live" ? "live" : "upcoming"} />
+                          <h3 className="mt-2 text-lg font-bold">{s.exam.title}</h3>
+                        </div>
+                      </div>
+                      <ul className="meta-list mb-6">
+                        <li>
+                          <CalendarDays /> {longDate(s.scheduledDate)}
+                        </li>
+                        <li>
+                          <Timer /> {s.exam.durationMinutes} minutes, from {fmtClock(s.startTime)}
+                        </li>
+                        <li>
+                          <ListOrdered /> {s.exam.totalQuestions} questions, {s.exam.totalMarks} marks
+                        </li>
+                        <li>
+                          <Users /> {s.batch.name}
+                        </li>
+                      </ul>
+                      <div className="grid grid-cols-2 gap-2 mt-auto">
+                        <button type="button" className="btn btn-outline-navy" onClick={() => setOpen(s)}>
+                          View Details
+                        </button>
+                        <ExamAction s={s} />
+                      </div>
+                    </article>
+                  </TiltCard>
+                </StaggerItem>
+              );
+            })}
           </Stagger>
         )}
       </div>
-      {detail && <ExamDetails s={detail} onClose={() => setDetail(null)} />}
+      <ExamModal s={open} onClose={() => setOpen(null)} />
     </section>
   );
 }
 
-function RegistrationPill({ s }: { s: UpSession }) {
-  const phase = phaseOf(s);
-  if (phase === "live") return <Pill live>Live now</Pill>;
-  if (phase === "ended")
+function ExamAction({ s }: { s: UpSession }) {
+  if (s.status === "live") {
     return (
-      <Pill tone="gray" dot>
-        Completed
-      </Pill>
+      <Link href="/login" className="btn btn-gold btn-shine">
+        Log in to write
+      </Link>
     );
+  }
   return s.registrationOpen ? (
-    <Pill tone="teal" dot>
-      Registrations open
-    </Pill>
+    <Link href={`/register?session=${s.id}`} className="btn btn-gold btn-shine">
+      Register Now
+    </Link>
   ) : (
-    <Pill tone="gold" dot>
-      Opening soon
-    </Pill>
+    <span className="self-center text-center text-sm text-ink-3">Registration closed</span>
   );
 }
 
-function ExamCard({ s, onDetails }: { s: UpSession; onDetails: () => void }) {
-  const d = new Date(`${s.scheduledDate}T00:00:00`);
-  const phase = phaseOf(s);
-  const filled = s.batch.capacity ? Math.round((s.batch.enrolled / s.batch.capacity) * 100) : 0;
+function ExamModal({ s, onClose }: { s: UpSession | null; onClose: () => void }) {
+  const close = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!s) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", onKey);
+    close.current?.focus();
+    return () => {
+      document.body.style.overflow = overflow;
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [s, onClose]);
+
   return (
-    <TiltCard>
-      <div className={`ex-card is-${phase}`}>
-        <div className="flex gap-4 items-start">
-          <div className="ex-date">
-            <div className="d">{pad(d.getDate())}</div>
-            <div className="m">{d.toLocaleDateString("en-IN", { month: "short" })}</div>
-          </div>
-          <div className="min-w-0">
-            <RegistrationPill s={s} />
-            <h5 className="mt-2 mb-0 text-[1.05rem] text-navy-800">{s.exam.title}</h5>
-            <small className="text-ink-3">
-              {s.batch.name} · {PHASE_LABEL[phase]}
-              {s.exam.syllabus ? ` · ${s.exam.syllabus}` : ""}
-            </small>
-          </div>
-        </div>
-
-        <div className="ex-facts">
-          <div className="ex-fact">
-            Start time
-            <b>
-              <Clock /> {fmtClock(s.startTime)} IST
-            </b>
-          </div>
-          <div className="ex-fact">
-            Duration
-            <b>
-              <Timer /> {formatDuration(s.exam.durationMinutes)}
-            </b>
-          </div>
-          <div className="ex-fact">
-            Maximum marks
-            <b>
-              <Award /> {s.exam.totalMarks}
-            </b>
-          </div>
-          <div className="ex-fact">
-            Total questions
-            <b>
-              <ListOrdered /> {s.exam.totalQuestions}
-            </b>
-          </div>
-        </div>
-
-        <div className="flex items-center justify-between text-xs text-ink-3 mb-2">
-          <span className="inline-flex items-center gap-1.5">
-            <Users className="w-3.5 h-3.5" /> {s.batch.enrolled} / {s.batch.capacity} seats filled
-          </span>
-          <b className="text-navy-800">{filled}%</b>
-        </div>
-        <Progress value={filled} className="mb-5" height={7} />
-
-        <div className="flex gap-2 mt-auto">
-          <button type="button" className="btn btn-glass flex-1" onClick={onDetails}>
-            <Eye /> View Details
-          </button>
-          {phase === "ended" ? null : s.registrationOpen ? (
-            <Link href={`/register?session=${s.id}`} className="btn btn-hx flex-1">
-              Register Now
-            </Link>
-          ) : (
-            <a href="#contact" className="btn btn-light-navy flex-1" onClick={(e) => scrollToHash(e, "#contact")}>
-              <Bell /> Notify me
-            </a>
-          )}
-        </div>
-      </div>
-    </TiltCard>
+    <AnimatePresence>
+      {s && (
+        <m.div className="xmodal" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose}>
+          <m.div
+            className="xmodal-box"
+            role="dialog"
+            aria-modal="true"
+            aria-label={s.exam.title}
+            initial={{ y: 30, scale: 0.96 }}
+            animate={{ y: 0, scale: 1 }}
+            exit={{ y: 20, scale: 0.97 }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="xmodal-head">
+              <div>
+                <small>{s.exam.code}</small>
+                <h3>{s.exam.title}</h3>
+              </div>
+              <button ref={close} type="button" onClick={onClose} aria-label="Close">
+                <X />
+              </button>
+            </div>
+            <dl className="xmodal-list">
+              {[
+                ["Date", longDate(s.scheduledDate)],
+                ["Time", `${fmtClock(s.startTime)} – ${fmtClock(s.endTime)} IST`],
+                ["Duration", `${s.exam.durationMinutes} minutes`],
+                ["Batch", s.batch.name],
+                ["Questions", `${s.exam.totalQuestions} (${s.exam.subjects.map((x) => `${x.name} ${x.questionCount}`).join(", ")})`],
+                ["Marks", `${s.exam.totalMarks}, +${s.exam.positiveMarks} / −${s.exam.negativeMarks}`],
+                ...(s.exam.syllabus ? [["Syllabus", s.exam.syllabus]] : []),
+              ].map(([k, v]) => (
+                <div key={k}>
+                  <dt>{k}</dt>
+                  <dd>{v}</dd>
+                </div>
+              ))}
+            </dl>
+            <div className="p-5 pt-0 grid" onClick={onClose}>
+              <ExamAction s={s} />
+            </div>
+          </m.div>
+        </m.div>
+      )}
+    </AnimatePresence>
   );
 }
 
-function ExamDetails({ s, onClose }: { s: UpSession; onClose: () => void }) {
-  const d = new Date(`${s.scheduledDate}T00:00:00`);
-  const phase = phaseOf(s);
-  return (
-    <Modal
-      open
-      onClose={onClose}
-      size="lg"
-      title={s.exam.title}
-      footer={
-        <>
-          <button type="button" className="btn btn-ghost" onClick={onClose}>
-            Close
-          </button>
-          {phase !== "ended" && s.registrationOpen && (
-            <Link href={`/register?session=${s.id}`} className="btn btn-hx">
-              Register Now <ArrowRight />
-            </Link>
-          )}
-        </>
-      }
-    >
-      <div className="flex flex-wrap items-center gap-3 mb-4">
-        <RegistrationPill s={s} />
-        <span className="text-sm text-ink-2 inline-flex items-center gap-1.5">
-          <CalendarDays className="w-4 h-4" />
-          {d.toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}
-        </span>
-        <span className="text-sm text-ink-2 inline-flex items-center gap-1.5">
-          <Clock className="w-4 h-4" /> {fmtClock(s.startTime)} – {fmtClock(s.endTime)} IST
-        </span>
-      </div>
-      <div className="grid sm:grid-cols-2 gap-3 mb-5 text-sm">
-        <div className="ex-fact">
-          Batch
-          <b>{s.batch.name}</b>
-        </div>
-        <div className="ex-fact">
-          Duration
-          <b>{formatDuration(s.exam.durationMinutes)}</b>
-        </div>
-        <div className="ex-fact">
-          Marking scheme
-          <b>
-            +{s.exam.positiveMarks} / −{s.exam.negativeMarks}
-          </b>
-        </div>
-        <div className="ex-fact">
-          Seats
-          <b>
-            {s.batch.enrolled} / {s.batch.capacity}
-          </b>
-        </div>
-      </div>
-      {s.exam.syllabus && <p className="text-sm text-ink-2 mb-4">Syllabus: {s.exam.syllabus}</p>}
-      <div className="table-wrap">
-        <table className="table-x">
-          <thead>
-            <tr>
-              <th>Subject</th>
-              <th className="!text-center">Questions</th>
-              <th className="!text-center">Marks</th>
-            </tr>
-          </thead>
-          <tbody>
-            {s.exam.subjects.map((x) => (
-              <tr key={x.code}>
-                <td className="t-strong">{x.name}</td>
-                <td className="text-center">{x.questionCount}</td>
-                <td className="text-center">{x.questionCount * s.exam.positiveMarks}</td>
-              </tr>
-            ))}
-            <tr>
-              <td className="t-strong">Total</td>
-              <td className="text-center t-strong">{s.exam.totalQuestions}</td>
-              <td className="text-center t-strong">{s.exam.totalMarks}</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </Modal>
-  );
-}
-
-/* ============================================================ rules */
-export function RulesSection({ next }: { next?: UpSession }) {
-  const subjects = next?.exam.subjects.length
-    ? next.exam.subjects
-    : [
-        { code: "PHY", name: "Physics", questionCount: 45 },
-        { code: "CHE", name: "Chemistry", questionCount: 45 },
-        { code: "BOT", name: "Biology (Botany)", questionCount: 45 },
-        { code: "ZOO", name: "Biology (Zoology)", questionCount: 45 },
-      ];
-  const pos = next?.exam.positiveMarks ?? 4;
-  const neg = next?.exam.negativeMarks ?? 1;
-  return (
-    <section className="hx-section" id="rules">
-      <div className="container-x grid lg:grid-cols-2 gap-12 items-start">
-        <Reveal>
-          <span className="hx-eyebrow">Examination Rules</span>
-          <h2 className="font-extrabold text-3xl mb-3 text-navy-800">Instructions for candidates</h2>
-          <p className="text-ink-2 mb-6">Read these instructions carefully before the examination. Each rule applies to every model examination in the series.</p>
-          <ol className="rules">
-            <li>The examination becomes available only when the administrator starts it for your batch.</li>
-            <li>The timer runs on the server. Refreshing the page or closing the browser does not stop or reset it.</li>
-            <li>
-              Every correct answer earns +{pos} marks, every incorrect answer −{neg} mark. Unanswered questions score 0.
-            </li>
-            <li>Answers are saved automatically. You can move between questions and mark them for review.</li>
-            <li>If your connection drops, log in again and continue. Your saved answers are kept.</li>
-            <li>When the administrator stops or ends the exam, answering is locked. Your dashboard stays available.</li>
-            <li>You can submit only once. Submitted answers cannot be changed.</li>
-          </ol>
-        </Reveal>
-        <Reveal delay={0.1}>
-          <div className="rs-card">
-            <div className="rs-head">
-              <h5 className="flex items-center gap-2">
-                <Table className="w-4 h-4" /> Examination pattern
-              </h5>
-              <small>NEET (UG) format</small>
-            </div>
-            <div className="table-wrap">
-              <table className="table-x">
-                <thead>
-                  <tr>
-                    <th>Subject</th>
-                    <th className="!text-center">Questions</th>
-                    <th className="!text-center">Marks</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {subjects.map((s) => (
-                    <tr key={s.code}>
-                      <td className="t-strong">{s.name}</td>
-                      <td className="text-center">{s.questionCount}</td>
-                      <td className="text-center">{s.questionCount * pos}</td>
-                    </tr>
-                  ))}
-                  <tr>
-                    <td className="t-strong">Total</td>
-                    <td className="text-center t-strong">{next?.exam.totalQuestions ?? 180}</td>
-                    <td className="text-center t-strong">{next?.exam.totalMarks ?? 720}</td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-            <div className="px-6 py-4 border-t border-line flex flex-wrap gap-6 text-sm">
-              <span>
-                <b>{next?.exam.durationMinutes ?? 200} minutes</b>
-              </span>
-              <span>
-                <b className="text-green">+{pos}</b> correct
-              </span>
-              <span>
-                <b className="text-rose">−{neg}</b> incorrect
-              </span>
-              <span>English</span>
-            </div>
-          </div>
-        </Reveal>
-      </div>
-    </section>
-  );
-}
-
-/* ========================================================== features */
-const FEATURES: { icon: LucideIcon; c1: string; c2: string; title: string; text: string }[] = [
-  { icon: Radio, c1: "#e2445c", c2: "#b3243b", title: "Live NEET Model Examinations", text: "The administrator starts, stops and ends each batch in real time, so every student begins together." },
-  { icon: MonitorCheck, c1: "#2457a6", c2: "#102d62", title: "Real Examination Environment", text: "A distraction-free exam hall with question palette, review marking and subject sections, just like the real paper." },
-  { icon: Timer, c1: "#13b5a5", c2: "#0b7f75", title: "Server-Controlled Timer", text: "The server keeps the official time. A browser refresh or a slow device does not change it." },
-  { icon: CloudUpload, c1: "#16a34a", c2: "#0f7a37", title: "Automatic Answer Saving", text: "Each answer saves as soon as you choose it. After a dropped connection you continue where you stopped." },
-  { icon: Zap, c1: "#f3a712", c2: "#c98500", title: "Instant Result Evaluation", text: "Marks are calculated with negative marking the moment the examination ends." },
-  { icon: Trophy, c1: "#7c3aed", c2: "#5521b5", title: "All India Ranking", text: "See your batch rank and overall rank, with an NTA-style percentile." },
-  { icon: ChartNoAxesCombined, c1: "#2457a6", c2: "#13b5a5", title: "Detailed Performance Analysis", text: "Subject-wise marks, accuracy, correct, incorrect and unattempted counts at a glance." },
-  { icon: BadgeCheck, c1: "#102d62", c2: "#2457a6", title: "Downloadable Scorecards", text: "An A4 scorecard with your photograph, a unique number and a QR code anyone can verify." },
+/* ------------------------------------------------------------------- why */
+const WHY: [LucideIcon, string, string][] = [
+  [MonitorCheck, "Online Examination", "Write full-length model examinations on a computer, tablet or phone."],
+  [Radio, "Real-Time Assessment", "The whole batch starts together and one server clock runs for all."],
+  [ShieldCheck, "Secure Examination System", "Answers are saved on the server, and tab switches during the exam are recorded."],
+  [BarChart3, "Subject-Wise Performance", "See your marks in Physics, Chemistry, Botany and Zoology."],
+  [ClipboardList, "Detailed Result Analysis", "Review correct, incorrect and unanswered questions with your rank."],
+  [Download, "Downloadable Scorecards", "Every scorecard has its own number and a QR code for verification."],
 ];
 
-export function FeaturesSection() {
+export function WhySection({ brand }: { brand: string }) {
   return (
-    <section className="hx-section alt" id="features">
+    <section className="sec" id="features">
       <div className="container-x">
-        <SectionHead eyebrow="Why students choose us" title="Built like the real examination" text="The exam engine controls access, timing and evaluation on the server." />
-        <Stagger className="grid sm:grid-cols-2 lg:grid-cols-4 gap-5">
-          {FEATURES.map((f) => (
-            <StaggerItem key={f.title}>
-              <TiltCard max={5}>
-                <div className="fx-card" style={{ "--c1": f.c1, "--c2": f.c2, "--fx": `${f.c1}26` } as CSSProperties}>
-                  <div className="fx-icon">
-                    <f.icon />
-                  </div>
-                  <h5>{f.title}</h5>
-                  <p>{f.text}</p>
+        <Head eyebrow="Features" title={`Why Choose ${brand}?`} text="Practice helps most when it feels like the real day. These are the things we take care of." />
+        <Stagger className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
+          {WHY.map(([Icon, title, text]) => (
+            <StaggerItem key={title} className="h-full">
+              <TiltCard className="h-full" max={5}>
+                <div className="fcard">
+                  <span className="fcard-icon">
+                    <Icon />
+                  </span>
+                  <h3>{title}</h3>
+                  <p>{text}</p>
                 </div>
               </TiltCard>
             </StaggerItem>
@@ -372,372 +322,449 @@ export function FeaturesSection() {
   );
 }
 
-/* ========================================================== timeline */
-const STEPS: { icon: LucideIcon; title: string; text: string }[] = [
-  { icon: UserPlus, title: "Register for the examination", text: "Fill in your details, upload a photograph and pay the fee securely online." },
-  { icon: ClipboardList, title: "Select an available examination", text: "Choose the model examination for your batch from your dashboard." },
-  { icon: BookOpen, title: "Read the examination instructions", text: "Go through the rules, marking scheme and question palette before you begin." },
-  { icon: Radio, title: "Attend the live examination", text: "Start when the administrator goes live. The server timer and auto-save keep you safe." },
-  { icon: Send, title: "Submit your answers", text: "Review marked questions, then submit once. Submitted answers cannot be changed." },
-  { icon: Trophy, title: "View instant results and ranking", text: "See subject-wise marks, ranks and download your NEET-style scorecard." },
+/* ---------------------------------------------------------- how it works */
+const STEPS: [string, string][] = [
+  ["Register", "Complete your student registration."],
+  ["Make Payment", "Securely pay the examination registration fee."],
+  ["Attend Examination", "Log in and write your assigned examination when it is activated."],
+  ["View Results", "Check your published results and download your scorecard."],
 ];
 
-export function TimelineSection() {
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const root = ref.current;
-    if (!root) return;
-    const items = root.querySelectorAll<HTMLElement>(".tl-item");
-    const fill = root.querySelector<HTMLElement>(".tl-fill");
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      items.forEach((i) => i.classList.add("is-active"));
-      if (fill) fill.style.transform = "scaleY(1)";
-      return;
-    }
-    let cancelled = false;
-    let cleanup: (() => void) | undefined;
-    void (async () => {
-      const [{ gsap }, { ScrollTrigger }] = await Promise.all([import("gsap"), import("gsap/ScrollTrigger")]);
-      if (cancelled) return;
-      gsap.registerPlugin(ScrollTrigger);
-      const ctx = gsap.context(() => {
-        gsap.to(".tl-fill", { scaleY: 1, ease: "none", scrollTrigger: { trigger: root, start: "top 70%", end: "bottom 60%", scrub: 0.6 } });
-        items.forEach((el) => {
-          ScrollTrigger.create({ trigger: el, start: "top 68%", toggleClass: { targets: el, className: "is-active" } });
-        });
-      }, root);
-      cleanup = () => ctx.revert();
-    })();
-    return () => {
-      cancelled = true;
-      cleanup?.();
-    };
-  }, []);
-
+export function HowSection() {
   return (
-    <section className="hx-section" id="how">
+    <section className="sec soft" id="how">
       <div className="container-x">
-        <SectionHead eyebrow="How it works" title="From registration to scorecard in 6 steps" />
-        <div className="tl" ref={ref}>
-          <div className="tl-track" />
-          <div className="tl-fill" />
-          {STEPS.map((s, i) => (
-            <div key={s.title} className="tl-item">
-              <div className="tl-dot">{pad(i + 1)}</div>
-              <Reveal y={22}>
-                <div className="tl-card">
-                  <h5>
-                    <s.icon /> {s.title}
-                  </h5>
-                  <p>{s.text}</p>
+        <Head eyebrow="Process" title="How It Works" text="Four steps from registration to your scorecard." />
+        <div className="journey">
+          <div className="journey-line" aria-hidden>
+            <span data-line />
+          </div>
+          <Stagger className="journey-steps">
+            {STEPS.map(([title, text], i) => (
+              <StaggerItem key={title} className="journey-step">
+                <span className="journey-num">{String(i + 1).padStart(2, "0")}</span>
+                <div>
+                  <h3>{title}</h3>
+                  <p>{text}</p>
                 </div>
-              </Reveal>
-            </div>
-          ))}
+              </StaggerItem>
+            ))}
+          </Stagger>
         </div>
       </div>
     </section>
   );
 }
 
-/* ====================================================== results demo */
-const SAMPLE = { total: 604, max: 720, correct: 156, wrong: 20, skipped: 4, batchRank: 4, batchTotal: 142, overall: 126, overallTotal: 1284, percentile: 99.2 };
-const SAMPLE_SUBJECTS = [
-  { name: "Physics", score: 152, max: 180, c1: "#2457a6", c2: "#6e9bf0" },
-  { name: "Chemistry", score: 160, max: 180, c1: "#13b5a5", c2: "#7fe3da" },
-  { name: "Biology", score: 292, max: 360, c1: "#7c3aed", c2: "#b794f6" },
+/* -------------------------------------------------------------- subjects */
+const SUBJECTS: { name: string; text: string; art: ReactNode }[] = [
+  {
+    name: "Physics",
+    text: "Mechanics, electrodynamics, optics and modern physics.",
+    art: (
+      <>
+        <ellipse cx="60" cy="60" rx="46" ry="17" />
+        <ellipse cx="60" cy="60" rx="46" ry="17" transform="rotate(60 60 60)" />
+        <ellipse cx="60" cy="60" rx="46" ry="17" transform="rotate(120 60 60)" />
+        <circle cx="60" cy="60" r="8" className="fill" />
+        <circle cx="106" cy="60" r="4" className="fill" />
+      </>
+    ),
+  },
+  {
+    name: "Chemistry",
+    text: "Physical, organic and inorganic chemistry.",
+    art: (
+      <>
+        <path d="M47 16h26M52 16v32L26 96a8 8 0 0 0 7 12h54a8 8 0 0 0 7-12L68 48V16" />
+        <path d="M37 78h46l13 22a3 3 0 0 1-3 5H27a3 3 0 0 1-3-5z" className="soft" />
+        <circle cx="52" cy="90" r="4" className="fill" />
+        <circle cx="70" cy="84" r="3" className="fill" />
+        <circle cx="63" cy="66" r="2.5" className="fill" />
+      </>
+    ),
+  },
+  {
+    name: "Botany",
+    text: "Plant diversity, physiology, genetics and ecology.",
+    art: (
+      <>
+        <path d="M60 108V52" />
+        <path d="M60 64C30 66 18 44 20 24c24-2 42 12 40 40z" className="soft" />
+        <path d="M60 80c28 2 42-18 40-38-22-2-40 10-40 38z" className="soft" />
+        <path d="M60 64 34 36M60 80l24-24M40 108h40" />
+      </>
+    ),
+  },
+  {
+    name: "Zoology",
+    text: "Human physiology, animal diversity and biotechnology.",
+    art: (
+      <>
+        <path d="M60 102S18 76 18 46c0-14 11-24 23-24 9 0 16 5 19 12 3-7 10-12 19-12 12 0 23 10 23 24 0 30-42 56-42 56z" className="soft" />
+        <path d="M14 62h26l8-18 13 34 9-24 6 8h30" />
+      </>
+    ),
+  },
 ];
-const SAMPLE_TREND = [468, 512, 548, 579, 604];
+
+export function SubjectsSection() {
+  return (
+    <section className="sec" id="subjects">
+      <div className="container-x">
+        <Head eyebrow="Syllabus" title="Four Subjects, One Pattern" text="Each model examination has 45 questions in every subject." />
+        <Stagger className="grid grid-cols-2 lg:grid-cols-4 gap-4 lg:gap-6">
+          {SUBJECTS.map((s) => (
+            <StaggerItem key={s.name} className="h-full">
+              <TiltCard className="h-full" max={10}>
+                <div className="subject">
+                  <svg viewBox="0 0 120 120" aria-hidden>
+                    {s.art}
+                  </svg>
+                  <h3>{s.name}</h3>
+                  <p>{s.text}</p>
+                  <span>45 questions · 180 marks</span>
+                </div>
+              </TiltCard>
+            </StaggerItem>
+          ))}
+        </Stagger>
+      </div>
+    </section>
+  );
+}
+
+/* -------------------------------------------------------------- showcase */
+const DEMO = [
+  { subject: "Physics", text: "The SI unit of electric capacitance is the:", options: ["Henry", "Farad", "Weber", "Tesla"] },
+  { subject: "Chemistry", text: "The pH of a neutral solution at 25 °C is:", options: ["0", "1", "7", "14"] },
+  { subject: "Zoology", text: "The pacemaker of the human heart is the:", options: ["Atrium", "Ventricle", "SA node", "Aorta"] },
+];
+
+export function ShowcaseSection() {
+  const ref = useRef<HTMLDivElement>(null);
+  const inView = useInView(ref);
+  const reduce = useReducedMotion();
+  const { scrollYProgress } = useScroll({ target: ref, offset: ["start end", "center center"] });
+  const rotateX = useTransform(scrollYProgress, [0, 1], [24, 0]);
+  const scale = useTransform(scrollYProgress, [0, 1], [0.92, 1]);
+
+  const [seconds, setSeconds] = useState(11_998);
+  const [index, setIndex] = useState(0);
+  const [answers, setAnswers] = useState<Record<number, number>>({});
+  const [submitted, setSubmitted] = useState(false);
+  const q = DEMO[index];
+
+  useEffect(() => {
+    if (!inView) return;
+    const t = window.setInterval(() => setSeconds((s) => (s > 0 ? s - 1 : 11_998)), 1000);
+    return () => window.clearInterval(t);
+  }, [inView]);
+
+  const clock = [Math.floor(seconds / 3600), Math.floor((seconds % 3600) / 60), seconds % 60].map((n) => String(n).padStart(2, "0")).join(":");
+
+  return (
+    <section className="sec navy overflow-hidden" id="experience">
+      <div className="container-x">
+        <Head light eyebrow="Interactive preview" title="Experience the Future of Online Examinations." text="Try it: choose an answer, move between questions and submit. These are sample questions; nothing is saved." />
+        <div ref={ref} className="laptop-wrap">
+          <m.div className="laptop" style={reduce ? undefined : { rotateX, scale, transformPerspective: 1400 }}>
+            <div className="laptop-screen">
+              <div className="ex-top">
+                <b>TESTIFY</b>
+                <span className="hidden sm:inline">NEET Model Examination · Preview</span>
+                <span className="ex-timer" role="timer" aria-label="Sample countdown">
+                  <Clock /> {clock}
+                </span>
+              </div>
+              <div className="ex-body">
+                <div className="ex-question">
+                  <span className="ex-tag">
+                    Question {index + 1} of {DEMO.length} · {q.subject}
+                  </span>
+                  <p>{q.text}</p>
+                  <div role="radiogroup" aria-label={q.text}>
+                    {q.options.map((o, i) => (
+                      <button key={o} type="button" role="radio" aria-checked={answers[index] === i} className={`ex-option ${answers[index] === i ? "on" : ""}`} onClick={() => setAnswers({ ...answers, [index]: i })}>
+                        <i>{"ABCD"[i]}</i>
+                        {o}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="flex justify-between gap-2 mt-3">
+                    <button type="button" className="btn btn-ghost btn-sm" disabled={!index} onClick={() => setIndex(index - 1)}>
+                      <ChevronLeft /> Previous
+                    </button>
+                    <button type="button" className="btn btn-navy btn-sm" disabled={index === DEMO.length - 1} onClick={() => setIndex(index + 1)}>
+                      Save &amp; Next <ChevronRight />
+                    </button>
+                  </div>
+                </div>
+                <div className="ex-side">
+                  <b>Question palette</b>
+                  <div className="ex-palette">
+                    {Array.from({ length: 20 }, (_, i) => (
+                      <button
+                        key={i}
+                        type="button"
+                        disabled={i >= DEMO.length}
+                        onClick={() => setIndex(i)}
+                        className={`${answers[i] !== undefined ? "done" : ""} ${i === index ? "now" : ""}`}
+                        aria-label={`Question ${i + 1}`}
+                      >
+                        {i + 1}
+                      </button>
+                    ))}
+                  </div>
+                  <button type="button" className="btn btn-gold w-full" onClick={() => setSubmitted(true)}>
+                    Submit
+                  </button>
+                  {submitted && (
+                    <p className="ex-note">
+                      You answered {Object.keys(answers).length} of {DEMO.length}. <Link href="/register">Register</Link> to write a real examination.
+                    </p>
+                  )}
+                </div>
+              </div>
+            </div>
+            <div className="laptop-base" />
+          </m.div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/* --------------------------------------------------------------- results */
+const MARKS = [
+  ["Physics", 138],
+  ["Chemistry", 146],
+  ["Botany", 152],
+  ["Zoology", 143],
+] as const;
+const TOTAL = MARKS.reduce((a, [, v]) => a + v, 0);
 
 export function ResultsSection() {
-  const frac = SAMPLE.total / SAMPLE.max;
-  const min = 400;
-  const pts = SAMPLE_TREND.map((v, i) => [10 + i * 70, 100 - ((v - min) / (SAMPLE.max - min)) * 90] as const);
-  const path = pts.map(([x, y], i) => `${i ? "L" : "M"}${x} ${y}`).join(" ");
   return (
-    <section className="hx-section alt" id="results">
-      <div className="container-x">
-        <SectionHead eyebrow="Results & performance" title="A scorecard that tells you exactly where you stand" text="Every examination ends with an instant, detailed report. The figures below are a sample for illustration." />
-        <div className="rs-wrap">
-          <Reveal>
-            <div className="rs-card h-full">
-              <div className="rs-head">
-                <div>
-                  <h5>NEET Model Examination · Score Card</h5>
-                  <small>Sample scorecard — illustration only</small>
+    <section className="sec" id="results">
+      <div className="container-x grid lg:grid-cols-2 gap-12 items-center">
+        <Reveal>
+          <span className="sec-eyebrow">Results</span>
+          <h2 className="sec-title">Know exactly where you stand.</h2>
+          <p className="text-ink-2 mb-6">When the result is published you get your marks in every subject, your total, your rank and a scorecard you can download as a PDF.</p>
+          <div className="grid gap-4 mb-8">
+            {MARKS.map(([name, got]) => (
+              <div key={name}>
+                <div className="flex justify-between text-sm font-semibold mb-1">
+                  <span>{name}</span>
+                  <span>{got} / 180</span>
                 </div>
-                <Pill tone="teal">Sample</Pill>
+                <div className="meter">
+                  <m.span initial={{ width: 0 }} whileInView={{ width: `${(got / 180) * 100}%` }} viewport={{ once: true }} transition={{ duration: 1, ease: "easeOut" }} />
+                </div>
               </div>
-              <div className="rs-body">
-                <div className="rs-top">
-                  <div className="rs-donut">
-                    <svg viewBox="0 0 120 120" aria-hidden>
-                      <defs>
-                        <linearGradient id="rsg" x1="0" y1="0" x2="1" y2="1">
-                          <stop offset="0%" stopColor="#2457a6" />
-                          <stop offset="100%" stopColor="#13b5a5" />
-                        </linearGradient>
-                      </defs>
-                      <circle cx="60" cy="60" r="52" fill="none" stroke="#e7edf8" strokeWidth="12" />
-                      <m.circle cx="60" cy="60" r="52" fill="none" stroke="url(#rsg)" strokeWidth="12" strokeLinecap="round" initial={{ pathLength: 0 }} whileInView={{ pathLength: frac }} viewport={{ once: true }} transition={{ duration: 1.6, ease: "easeOut" }} />
-                    </svg>
-                    <div className="center">
-                      <b>
-                        <Counter to={SAMPLE.total} />
-                      </b>
-                      <small>out of {SAMPLE.max}</small>
-                    </div>
-                  </div>
-                  <div className="rs-tiles">
-                    <div className="rs-tile">
-                      <b className="text-green">
-                        <Counter to={SAMPLE.correct} />
-                      </b>
-                      <small>Correct</small>
-                    </div>
-                    <div className="rs-tile">
-                      <b className="text-rose">
-                        <Counter to={SAMPLE.wrong} />
-                      </b>
-                      <small>Incorrect</small>
-                    </div>
-                    <div className="rs-tile">
-                      <b className="text-ink-2">
-                        <Counter to={SAMPLE.skipped} />
-                      </b>
-                      <small>Unanswered</small>
-                    </div>
-                  </div>
+            ))}
+          </div>
+          <Link href="/verify" className="btn btn-outline-navy">
+            <BadgeCheck /> Verify a scorecard
+          </Link>
+        </Reveal>
+        <Reveal delay={0.1}>
+          <TiltCard max={6}>
+            <div className="scorecard" aria-label="Sample scorecard">
+              <span className="scorecard-mark" aria-hidden>
+                SAMPLE
+              </span>
+              <div className="scorecard-head">
+                <div>
+                  <b>TESTIFY</b>
+                  <small>Statement of Marks</small>
                 </div>
-                <div className="rs-bars">
-                  {SAMPLE_SUBJECTS.map((s) => (
-                    <div key={s.name} className="rs-bar" style={{ "--c1": s.c1, "--c2": s.c2 } as CSSProperties}>
-                      <div className="lab">
-                        <span>{s.name}</span>
-                        <span>
-                          {s.score} / {s.max}
-                        </span>
-                      </div>
-                      <div className="track">
-                        <m.div className="fill" initial={{ width: 0 }} whileInView={{ width: `${(s.score / s.max) * 100}%` }} viewport={{ once: true }} transition={{ duration: 1.3, ease: "easeOut", delay: 0.15 }} />
-                      </div>
+                <Pill tone="gold">SAMPLE</Pill>
+              </div>
+              <div className="scorecard-body">
+                <div className="flex justify-between text-sm mb-4">
+                  <div>
+                    <b>Sample Student</b>
+                    <div className="text-ink-3">NEET Model Examination</div>
+                  </div>
+                  <FileText className="w-9 h-9 text-gold" />
+                </div>
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Subject</th>
+                      <th>Marks</th>
+                      <th>Maximum</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {MARKS.map(([name, got]) => (
+                      <tr key={name}>
+                        <td>{name}</td>
+                        <td>{got}</td>
+                        <td>180</td>
+                      </tr>
+                    ))}
+                    <tr className="total">
+                      <td>Total</td>
+                      <td>{TOTAL}</td>
+                      <td>720</td>
+                    </tr>
+                  </tbody>
+                </table>
+                <div className="grid grid-cols-3 gap-2 mt-4 text-center">
+                  {[
+                    [`${((TOTAL / 720) * 100).toFixed(1)}%`, "Overall"],
+                    ["12", "Rank"],
+                    ["PDF", "Download"],
+                  ].map(([v, l]) => (
+                    <div key={l} className="bg-bg rounded-xl py-2">
+                      <b className="block text-lg text-navy-800">{v}</b>
+                      <small className="text-ink-3">{l}</small>
                     </div>
                   ))}
                 </div>
-                <Link href="/verify" className="btn btn-light-navy w-full sm:w-auto sm:self-start">
-                  <Download /> How scorecards are verified
-                </Link>
               </div>
             </div>
-          </Reveal>
-
-          <div className="rs-side">
-            <Reveal delay={0.1}>
-              <div className="rs-ranks">
-                <div className="rs-rank">
-                  <div className="l">Batch rank</div>
-                  <div className="v">
-                    #<Counter to={SAMPLE.batchRank} /> <small>of {SAMPLE.batchTotal}</small>
-                  </div>
-                </div>
-                <div className="rs-rank">
-                  <div className="l">Overall rank</div>
-                  <div className="v">
-                    #<Counter to={SAMPLE.overall} /> <small>of {SAMPLE.overallTotal.toLocaleString("en-IN")}</small>
-                  </div>
-                </div>
-                <div className="rs-rank">
-                  <div className="l">Percentile</div>
-                  <div className="v">
-                    <Counter to={SAMPLE.percentile} decimals={1} />
-                  </div>
-                </div>
-                <div className="rs-rank">
-                  <div className="l">Accuracy</div>
-                  <div className="v">
-                    <Counter to={Math.round((SAMPLE.correct / (SAMPLE.correct + SAMPLE.wrong)) * 100)} suffix="%" />
-                  </div>
-                </div>
-              </div>
-            </Reveal>
-            <Reveal delay={0.18}>
-              <div className="rs-spark">
-                <h6>Score trend across five examinations</h6>
-                <p>Track your improvement from one model test to the next.</p>
-                <svg viewBox="0 0 300 110" aria-hidden>
-                  <m.path d={path} fill="none" stroke="#7fe3da" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" initial={{ pathLength: 0 }} whileInView={{ pathLength: 1 }} viewport={{ once: true }} transition={{ duration: 1.6, ease: "easeInOut" }} />
-                  {pts.map(([x, y], i) => (
-                    <m.circle key={i} cx={x} cy={y} r="5" fill="#fff" initial={{ scale: 0, opacity: 0 }} whileInView={{ scale: 1, opacity: 1 }} viewport={{ once: true }} transition={{ delay: 0.3 + i * 0.28, type: "spring", stiffness: 260, damping: 16 }} />
-                  ))}
-                </svg>
-              </div>
-            </Reveal>
-          </div>
-        </div>
-      </div>
-    </section>
-  );
-}
-
-/* =========================================================== pricing */
-export function PricingSection({ plans }: { plans: Plan[] }) {
-  return (
-    <section className="hx-section" id="pricing">
-      <div className="container-x">
-        <SectionHead eyebrow="Examination Fees" title="Simple, transparent pricing" text="All fees include GST. You pay once per registration." />
-        <Stagger className="grid md:grid-cols-2 lg:grid-cols-3 gap-6 items-stretch">
-          {plans.map((p) => (
-            <StaggerItem key={p.id}>
-              <TiltCard max={5}>
-                <div className={`price-card ${p.isFeatured ? "featured" : ""}`}>
-                  {p.isFeatured && <span className="ribbon">RECOMMENDED</span>}
-                  <h4>{p.name}</h4>
-                  <p className={`text-sm ${p.isFeatured ? "" : "text-ink-3"}`} style={p.isFeatured ? { color: "#c3d0ea" } : undefined}>
-                    {p.description}
-                  </p>
-                  <div className="price mt-3">
-                    {inr(p.price)} <small>/ {p.examsIncluded > 1 ? "series" : "exam"}</small>
-                  </div>
-                  <ul className="price-feats flex-1">
-                    {(p.features ?? []).map((f) => (
-                      <li key={f}>
-                        <CircleCheckBig /> {f}
-                      </li>
-                    ))}
-                  </ul>
-                  <Link href={`/register?plan=${p.code}`} className={`btn w-full ${p.isFeatured ? "btn-gold" : "btn-hx"}`}>
-                    Choose plan <ArrowRight />
-                  </Link>
-                </div>
-              </TiltCard>
-            </StaggerItem>
-          ))}
-        </Stagger>
-        <Reveal className="flex flex-wrap justify-center gap-x-8 gap-y-3 mt-10 text-sm text-ink-2">
-          <span className="inline-flex items-center gap-2">
-            <Lock className="w-4 h-4 text-teal" /> Secure online payment
-          </span>
-          <span className="inline-flex items-center gap-2">
-            <ShieldCheck className="w-4 h-4 text-teal" /> Verified on the server
-          </span>
-          <span className="inline-flex items-center gap-2">
-            <Target className="w-4 h-4 text-teal" /> GST invoice emailed
-          </span>
+          </TiltCard>
         </Reveal>
       </div>
     </section>
   );
 }
 
-/* ================================================================ faq */
-export const FAQ: readonly (readonly [string, (name: string) => string])[] = [
-  ["Is this the official NEET (UG) examination?", (n) => `No. This is an independent model examination series by ${n}. It follows the NEET (UG) pattern for practice and is not connected with the National Testing Agency.`],
-  ["When can I start the examination?", () => "The Start button appears on your dashboard once the administrator puts your batch's examination live. You will also get an alert on your dashboard."],
-  ["What happens if my internet disconnects?", () => "Every answer is saved on the server the moment you choose it. Reconnect and log in again to continue. The server timer keeps running, so reconnect as quickly as you can."],
-  ["When will results be published?", () => "Answers are evaluated automatically once the exam ends. The examination cell reviews the results and usually publishes them within 48 hours. You will be told by email and on your dashboard."],
-  ["My payment was deducted but shows pending.", () => "Payments are confirmed with the payment gateway on the server, which usually takes a few minutes. If the status is still pending after 30 minutes, contact support with your transaction ID."],
-  ["Can I get a refund?", () => "You can ask for a refund up to 72 hours before your batch's examination. Approved refunds reach your original payment method within 5–7 working days."],
+/* ------------------------------------------------------------------ fees */
+export function FeesSection({ plans }: { plans: Plan[] }) {
+  if (!plans.length) return null;
+  return (
+    <section className="sec soft" id="fees">
+      <div className="container-x">
+        <Head eyebrow="Fees" title="Examination Fees" text="All fees include GST. You pay once per registration." />
+        <Stagger className="grid md:grid-cols-2 lg:grid-cols-3 gap-6 items-stretch">
+          {plans.map((p) => (
+            <StaggerItem key={p.id} className="h-full">
+              <div className={`price-card card-hover ${p.isFeatured ? "featured" : ""}`}>
+                {p.isFeatured && <span className="ribbon">MOST POPULAR</span>}
+                <h4>{p.name}</h4>
+                <p className={`text-sm ${p.isFeatured ? "text-white/80" : "text-ink-3"}`}>{p.description}</p>
+                <div className="price">
+                  {inr(p.price)} <small>/ {p.examsIncluded > 1 ? "series" : "exam"}</small>
+                </div>
+                <ul className="price-feats">
+                  {p.features?.map((f) => (
+                    <li key={f}>
+                      <CircleCheck />
+                      {f}
+                    </li>
+                  ))}
+                </ul>
+                <Link href={`/register?plan=${p.code}`} className={`btn btn-shine w-full mt-auto ${p.isFeatured ? "btn-gold" : "btn-outline-navy"}`}>
+                  Choose plan
+                </Link>
+              </div>
+            </StaggerItem>
+          ))}
+        </Stagger>
+      </div>
+    </section>
+  );
+}
+
+/* ---------------------------------------------------------- testimonials */
+/** Only approved testimonials from Settings → Website; hidden when there are none. */
+export function TestimonialsSection({ items }: { items: Testimonial[] }) {
+  const track = useRef<HTMLDivElement>(null);
+  if (!items.length) return null;
+  const slide = (dir: 1 | -1) => track.current?.scrollBy({ left: dir * track.current.clientWidth * 0.8, behavior: "smooth" });
+  return (
+    <section className="sec" id="testimonials">
+      <div className="container-x">
+        <Head eyebrow="Students" title="What Our Students Say" />
+        <div ref={track} className="carousel">
+          {items.map((t, i) => (
+            <figure key={`${t.name}-${i}`} className="testimonial">
+              <Quote className="w-8 h-8 text-gold" />
+              <blockquote>{t.review}</blockquote>
+              <figcaption>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                {t.photoUrl ? <img src={t.photoUrl} alt={t.name} width={48} height={48} loading="lazy" /> : <span>{t.name.charAt(0)}</span>}
+                <div>
+                  <b>{t.name}</b>
+                  {t.exam && <small>{t.exam}</small>}
+                </div>
+              </figcaption>
+            </figure>
+          ))}
+        </div>
+        {items.length > 1 && (
+          <div className="flex justify-center gap-2 mt-4">
+            <button type="button" className="btn btn-ghost btn-icon" onClick={() => slide(-1)} aria-label="Previous testimonial">
+              <ChevronLeft />
+            </button>
+            <button type="button" className="btn btn-ghost btn-icon" onClick={() => slide(1)} aria-label="Next testimonial">
+              <ChevronRight />
+            </button>
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
+
+/* ------------------------------------------------------------------- faq */
+const FAQ: [string, string][] = [
+  ["How can I register?", "Choose Register Now, fill in your personal and academic details, add a photograph, pick a fee plan and set your password."],
+  ["How do I pay the examination fee?", "After the registration form you pay online through Razorpay by UPI, card or net banking. A GST invoice is sent to your email."],
+  ["How can I log in?", "Open Student Login and enter your email or registration number with your password. Your login is active once the payment is verified."],
+  ["How do I attend examinations?", "Your examinations appear on your dashboard. The Start button works once the administrator makes your examination live."],
+  ["Can I attend multiple model examinations?", "Yes. The series plans include more than one model examination; see Examination Fees for what each plan covers."],
+  ["When will results be published?", "Answers are evaluated automatically when the examination ends. The examination cell reviews them and publishes the result, and you are told by email and on your dashboard."],
+  ["How can I download my scorecard?", "After the result is published, open Download Scorecard in your student menu and save or print the PDF."],
 ];
 
-export function FaqSection({ inst }: { inst?: Institution }) {
-  const [open, setOpen] = useState<number | null>(0);
+export function FaqSection() {
+  const [open, setOpen] = useState(0);
   return (
-    <section className="hx-section alt" id="faq">
-      <div className="container-x grid lg:grid-cols-3 gap-12">
-        <Reveal>
-          <span className="hx-eyebrow">FAQ</span>
-          <h2 className="font-extrabold text-3xl mb-3 text-navy-800">Frequently asked questions</h2>
+    <section className="sec soft" id="faq">
+      <div className="container-x grid lg:grid-cols-12 gap-10">
+        <Reveal className="lg:col-span-4">
+          <span className="sec-eyebrow">Help</span>
+          <h2 className="sec-title">Frequently Asked Questions</h2>
           <p className="text-ink-2 mb-4">Have another question? Our examination cell answers between 9 AM and 7 PM, Monday to Saturday.</p>
-          <a href="#contact" className="btn btn-hx" onClick={(e) => scrollToHash(e, "#contact")}>
+          <a href="#contact" className="btn btn-light-navy" onClick={(e) => scrollToHash(e, "#contact")}>
             <Headphones /> Contact support
           </a>
         </Reveal>
-        <div className="lg:col-span-2">
-          {FAQ.map(([q, a], i) => {
-            const isOpen = open === i;
-            return (
-              <Reveal key={q} delay={i * 0.04} y={18}>
-                <div className={`hx-acc ${isOpen ? "open" : ""}`}>
-                  <button type="button" className="hx-acc-q" aria-expanded={isOpen} aria-controls={`faq-${i}`} onClick={() => setOpen(isOpen ? null : i)}>
-                    <span>{q}</span>
-                    <span className="chev">
-                      <ChevronDown className="w-4 h-4" />
-                    </span>
-                  </button>
-                  <AnimatePresence initial={false}>
-                    {isOpen && (
-                      <m.div id={`faq-${i}`} role="region" key="a" initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }} style={{ overflow: "hidden" }}>
-                        <div className="hx-acc-a">{a(inst?.name ?? "our academy")}</div>
-                      </m.div>
-                    )}
-                  </AnimatePresence>
+        <div className="lg:col-span-8">
+          {FAQ.map(([q, a], i) => (
+            <div key={q} className={`faq ${open === i ? "open" : ""}`}>
+              <h3>
+                <button type="button" id={`faq-q${i}`} aria-expanded={open === i} aria-controls={`faq-a${i}`} onClick={() => setOpen(open === i ? -1 : i)}>
+                  {q} <ChevronDown />
+                </button>
+              </h3>
+              {/* The answer stays in the HTML for search engines; only its height changes. */}
+              <div className="faq-panel" id={`faq-a${i}`} role="region" aria-labelledby={`faq-q${i}`} inert={open !== i}>
+                <div>
+                  <p>{a}</p>
                 </div>
-              </Reveal>
-            );
-          })}
+              </div>
+            </div>
+          ))}
         </div>
       </div>
     </section>
   );
 }
 
-/* ========================================================== contact */
+/* --------------------------------------------------------------- contact */
+/** Enquiries are saved and shown to the administrators. */
 export function ContactSection({ inst }: { inst?: Institution }) {
-  const info: { icon: LucideIcon; bg: string; title: string; value: string | null | undefined }[] = [
-    { icon: MapPin, bg: "linear-gradient(145deg,#2457a6,#102d62)", title: "Address", value: inst?.address },
-    { icon: Phone, bg: "linear-gradient(145deg,#13b5a5,#0b7f75)", title: "Phone", value: inst?.phone ? `${inst.phone} · Mon–Sat, 9 AM – 7 PM` : null },
-    { icon: Mail, bg: "linear-gradient(145deg,#f3a712,#c98500)", title: "Email", value: inst?.email },
-  ];
-  return (
-    <section className="hx-section !pt-0" id="contact">
-      <div className="container-x">
-        <Reveal>
-          <div className="hx-cta mb-14">
-            <div className="grid lg:grid-cols-3 gap-6 items-center">
-              <div className="lg:col-span-2">
-                <h2 className="font-extrabold text-3xl mb-2">Ready to test yourself on the real pattern?</h2>
-                <p style={{ color: "#c3d0ea" }}>Register today and get your batch and exam timing on your dashboard right away.</p>
-              </div>
-              <div className="lg:text-right">
-                <Link href="/register" className="btn btn-gold btn-lg">
-                  Start Registration <ArrowRight />
-                </Link>
-              </div>
-            </div>
-          </div>
-        </Reveal>
-        <div className="grid lg:grid-cols-12 gap-8">
-          <Reveal className="lg:col-span-5">
-            <h3 className="font-extrabold text-2xl mb-2 text-navy-800">Contact the examination cell</h3>
-            <p className="text-ink-2 mb-5">Questions about registration, payments or schedules? Send us a message and we will get back to you shortly.</p>
-            <div className="grid gap-4">
-              {info.map((i) => (
-                <div key={i.title} className="hx-info">
-                  <span className="ico" style={{ background: i.bg }}>
-                    <i.icon />
-                  </span>
-                  <div>
-                    <b className="text-navy-800">{i.title}</b>
-                    <div className="text-ink-2 text-sm">{i.value || "—"}</div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </Reveal>
-          <Reveal className="lg:col-span-7" delay={0.1}>
-            <ContactForm />
-          </Reveal>
-        </div>
-      </div>
-    </section>
-  );
-}
-
-/** Same fields, endpoint and validation handling as before; only the presentation changed. */
-function ContactForm() {
   const toast = useToast();
   const { run, busy } = useAction();
-  const [f, setF] = useState({ name: "", mobile: "", email: "", message: "" });
+  const blank = { name: "", mobile: "", email: "", message: "" };
+  const [f, setF] = useState(blank);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -745,33 +772,97 @@ function ContactForm() {
     await run("send", async () => {
       try {
         await http.post("/api/public/contact", { ...f, email: f.email || undefined });
-        toast.success("Message sent", "Thank you! Our team will contact you shortly.");
-        setF({ name: "", mobile: "", email: "", message: "" });
+        toast.success("Message sent", "Our team will contact you shortly.");
+        setF(blank);
       } catch (err) {
         setErrors((err as ApiClientError).fields ?? {});
         toast.error("Could not send", (err as Error).message);
       }
     });
   };
+  const info: [LucideIcon, string, string | undefined, string | undefined][] = [
+    [MapPin, "Address", inst?.address, undefined],
+    [Phone, "Phone", inst?.phone, inst?.phone ? `tel:${inst.phone.replace(/\s/g, "")}` : undefined],
+    [Mail, "Email", inst?.email, inst?.email ? `mailto:${inst.email}` : undefined],
+  ];
   return (
-    <form className="hx-contact-card grid md:grid-cols-2 gap-4" onSubmit={submit} noValidate>
-      <Field label="Full name" required error={errors.name}>
-        <Input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="Your name" invalid={!!errors.name} />
-      </Field>
-      <Field label="Mobile number" required error={errors.mobile}>
-        <Input value={f.mobile} onChange={(e) => setF({ ...f, mobile: e.target.value })} placeholder="10-digit mobile" inputMode="numeric" maxLength={10} invalid={!!errors.mobile} />
-      </Field>
-      <Field label="Email" error={errors.email} className="md:col-span-2">
-        <Input type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} placeholder="you@example.com" invalid={!!errors.email} />
-      </Field>
-      <Field label="Message" required error={errors.message} className="md:col-span-2">
-        <Textarea rows={4} value={f.message} onChange={(e) => setF({ ...f, message: e.target.value })} placeholder="How can we help?" invalid={!!errors.message} />
-      </Field>
-      <div className="md:col-span-2">
-        <button className="btn btn-hx btn-lg" disabled={!!busy}>
-          Send message <Send />
-        </button>
+    <section className="sec" id="contact">
+      <div className="container-x grid lg:grid-cols-12 gap-10">
+        <Reveal className="lg:col-span-5">
+          <span className="sec-eyebrow">Contact</span>
+          <h2 className="sec-title">Talk to the examination cell</h2>
+          <p className="text-ink-2 mb-6">We answer Monday to Saturday, 9 AM to 7 PM.</p>
+          <div className="grid gap-4">
+            {info.map(([Icon, title, value, href]) => (
+              <div key={title} className="flex gap-3">
+                <span className="fcard-icon !m-0 !w-11 !h-11">
+                  <Icon />
+                </span>
+                <div>
+                  <b>{title}</b>
+                  <div className="text-ink-2 break-words">{href ? <a href={href}>{value}</a> : value || "—"}</div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </Reveal>
+        <Reveal className="lg:col-span-7" delay={0.1}>
+          <form className="card-x card-x-body grid md:grid-cols-2 gap-4" onSubmit={submit} noValidate>
+            <Field label="Full name" required error={errors.name}>
+              <Input value={f.name} autoComplete="name" onChange={(e) => setF({ ...f, name: e.target.value })} invalid={!!errors.name} />
+            </Field>
+            <Field label="Mobile number" required error={errors.mobile}>
+              <Input value={f.mobile} inputMode="numeric" maxLength={10} autoComplete="tel-national" onChange={(e) => setF({ ...f, mobile: e.target.value })} invalid={!!errors.mobile} />
+            </Field>
+            <Field label="Email (optional)" error={errors.email} className="md:col-span-2">
+              <Input type="email" value={f.email} autoComplete="email" onChange={(e) => setF({ ...f, email: e.target.value })} invalid={!!errors.email} />
+            </Field>
+            <Field label="Message" required error={errors.message} className="md:col-span-2">
+              <Textarea rows={4} value={f.message} onChange={(e) => setF({ ...f, message: e.target.value })} invalid={!!errors.message} />
+            </Field>
+            <div className="md:col-span-2">
+              <button className="btn btn-navy btn-shine" disabled={!!busy}>
+                Send message <ArrowRight />
+              </button>
+            </div>
+          </form>
+        </Reveal>
       </div>
-    </form>
+    </section>
+  );
+}
+
+/* ------------------------------------------------------------------- cta */
+export function FinalCta({ brand }: { brand: string }) {
+  return (
+    <section className="final-cta">
+      <span className="blob blob-a" data-parallax="-30" aria-hidden />
+      <div className="container-x grid lg:grid-cols-12 gap-8 items-center">
+        <Reveal className="lg:col-span-8">
+          <h2>Your Medical Dream Deserves the Best Preparation.</h2>
+          <p>Start your examination journey with {brand} today.</p>
+          <div className="flex flex-wrap gap-3">
+            <Link href="/register" className="btn btn-gold btn-lg btn-shine">
+              Register Now <ArrowRight />
+            </Link>
+            <Link href="/login" className="btn btn-outline-light btn-lg">
+              Student Login
+            </Link>
+          </div>
+        </Reveal>
+        <div className="lg:col-span-4">
+          <Stage3D
+            variant="cta"
+            label="A golden graduation cap"
+            className="stage-cta"
+            fallback={
+              <span className="fallback-badge">
+                <GraduationCap />
+              </span>
+            }
+          />
+        </div>
+      </div>
+    </section>
   );
 }

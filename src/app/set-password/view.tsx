@@ -49,7 +49,7 @@ export default function SetPasswordView() {
     <div className="min-h-screen bg-bg flex items-center py-10">
       <div className="w-full mx-auto px-4" style={{ maxWidth: 480 }}>
         <div className="flex justify-center mb-6">
-          <Brand name={inst?.shortName ?? "NEET Model"} sub={inst?.tagline ?? "Model Examination"} logoUrl={inst?.logoUrl} />
+          <Brand name={inst?.shortName ?? "TESTIFY"} sub={inst?.tagline ?? "Learn. Practice. Achieve."} logoUrl={inst?.logoUrl} />
         </div>
         {!token || ctx.error ? (
           <div className="card-x p-8 text-center">

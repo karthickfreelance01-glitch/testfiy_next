@@ -96,7 +96,7 @@ export default function RegisterView() {
     <div className="min-h-screen bg-bg">
       <nav className="site-nav py-2">
         <div className="container-x flex items-center justify-between">
-          <Brand name={opts?.institution.shortName ?? "NEET Model"} sub={opts?.institution.tagline ?? "Model Examination"} logoUrl={opts?.institution.logoUrl} />
+          <Brand name={opts?.institution.shortName ?? "TESTIFY"} sub={opts?.institution.tagline ?? "Learn. Practice. Achieve."} logoUrl={opts?.institution.logoUrl} />
           <div className="flex gap-2 items-center">
             <span className="text-ink-3 text-sm hidden sm:inline">Already registered?</span>
             <Link href="/login" className="btn btn-ghost btn-sm">
@@ -284,7 +284,7 @@ export default function RegisterView() {
               <label className="form-check mt-6">
                 <input type="checkbox" className="form-check-input" checked={f.agree} onChange={(e) => setF((s) => ({ ...s, agree: e.target.checked }))} />
                 <span className="text-sm">
-                  I confirm the details above are correct and accept the <Link href="/#faq">terms</Link>, <Link href="/#faq">refund policy</Link> and examination rules. I understand this is an independent model examination, not the official NEET (UG).
+                  I confirm the details above are correct and accept the <Link href="/policies#terms" target="_blank">terms</Link>, <Link href="/policies#refund" target="_blank">refund policy</Link> and examination rules. I understand this is an independent model examination, not the official NEET (UG).
                 </span>
               </label>
               {errors.agree && <div className="invalid-feedback">{errors.agree}</div>}

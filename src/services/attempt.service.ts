@@ -30,8 +30,10 @@ async function loadSession(sessionId: number) {
   return syncSession(s);
 }
 
-function assertEligible(student: Student, user: User, session: ExamSession) {
-  if (student.batchId !== session.batchId) throw forbidden("This examination is not assigned to your batch.");
+async function assertEligible(student: Student, user: User, session: ExamSession) {
+  if (student.batchId !== session.batchId && !(await db().SessionStudent.count({ where: { sessionId: session.id, studentId: student.id } }))) {
+    throw forbidden("This examination is not assigned to you or your batch.");
+  }
   if (student.paymentStatus !== "paid") throw forbidden("Complete your fee payment to take the examination.");
   if (user.status !== "active") throw forbidden("Your account is not active.");
 }
@@ -50,6 +52,8 @@ export async function listStudentExams(student: Student) {
   const ids = [...new Set([...attempts.map((a) => a.sessionId), ...results.map((r) => r.sessionId)])];
   const or: Record<string, unknown>[] = [];
   if (student.batchId) or.push({ batchId: student.batchId, status: { [Op.ne]: "draft" } });
+  const assigned = (await db().SessionStudent.findAll({ where: { studentId: student.id } })).map((x) => x.sessionId);
+  if (assigned.length) or.push({ id: assigned, status: { [Op.ne]: "draft" } });
   if (ids.length) or.push({ id: ids });
   if (!or.length) return [];
   const sessions = await ES.findAll({
@@ -92,7 +96,7 @@ export async function listStudentExams(student: Student) {
 // ------------------------------------------------------------------ enter
 export async function enterExam(student: Student, user: User, sessionId: number, ip: string, userAgent: string | null) {
   const session = await loadSession(sessionId);
-  assertEligible(student, user, session);
+  await assertEligible(student, user, session);
   let attempt = await findAttempt(student, sessionId);
   if (attempt && attempt.status !== "in_progress") throw conflict("You have already submitted this examination.");
   if (session.status === "stopped" && attempt) return { attemptId: attempt.id };
@@ -138,7 +142,7 @@ export async function enterExam(student: Student, user: User, sessionId: number,
 // ------------------------------------------------------------------ paper
 export async function getPaper(student: Student, user: User, sessionId: number) {
   const session = await loadSession(sessionId);
-  assertEligible(student, user, session);
+  await assertEligible(student, user, session);
   const attempt = await findAttempt(student, sessionId);
   if (!attempt) throw conflict("Start the examination first.");
 

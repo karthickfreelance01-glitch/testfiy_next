@@ -1,7 +1,7 @@
 import "server-only";
 import { getSequelize } from "@/config/database";
 import { AttemptAnswer, ExamAttempt, Result, initAttemptModels } from "./attempt";
-import { Plan, Question, Subject, Topic, initCatalogModels } from "./catalog";
+import { Plan, Question, QuestionImage, QuestionPdf, Subject, Topic, initCatalogModels } from "./catalog";
 import {
   AuditLog,
   ContactMessage,
@@ -11,7 +11,7 @@ import {
   Setting,
   initCommunicationModels,
 } from "./communication";
-import { Batch, Exam, ExamQuestion, ExamSession, ExamSubject, initExamModels } from "./exam";
+import { Batch, Exam, ExamQuestion, ExamSession, ExamSubject, SessionStudent, initExamModels } from "./exam";
 import { Payment, initPaymentModel } from "./payment";
 import { Student, initStudentModel } from "./student";
 import { AccountToken, User, initUserModels } from "./user";
@@ -108,6 +108,9 @@ export function db() {
     Subject,
     Topic,
     Question,
+    QuestionPdf,
+    QuestionImage,
+    SessionStudent,
     Batch,
     Exam,
     ExamSubject,
@@ -144,7 +147,10 @@ export {
   Payment,
   Plan,
   Question,
+  QuestionImage,
+  QuestionPdf,
   Result,
+  SessionStudent,
   Setting,
   Student,
   Subject,

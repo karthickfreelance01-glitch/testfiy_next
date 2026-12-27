@@ -1,12 +1,12 @@
 "use client";
 
 import {
-  Bell, BookOpen, ChartColumn, ChevronDown, ChevronRight, Clock, ClipboardCheck, ClipboardList, CreditCard, FileHeart,
-  FileQuestionMark, Gauge, Globe, IdCard, Layers, LayoutDashboard, ListChecks, LogOut, Mail, Menu, Monitor, Network, Radio,
-  Receipt, Settings, ShieldCheck, Trophy, User, UserPlus, Users, Wallet, type LucideIcon,
+  Bell, BookOpenText, Brain, Calculator, CalendarPlus, ChartColumn, ChevronDown, ChevronRight, CircleQuestionMark, ClipboardCheck, ClipboardList,
+  ClipboardPlus, Clock, CreditCard, FileBadge, FileText, FileUp, Gauge, Globe, IdCard, ImageUp, Layers, LayoutDashboard, LogOut, Mails, Megaphone,
+  Menu, Monitor, Network, NotebookText, RadioTower, Search, Settings, ShieldCheck, SquarePlus, Trophy, User, UserPlus, Users, Wallet, type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useApi, useNow } from "@/hooks/use-api";
 import { http } from "@/lib/client";
@@ -24,53 +24,109 @@ interface ShellData {
   links?: { invoice: string | null; scorecard: number | null };
 }
 
-type NavItem = { heading: string } | { label: string; icon: LucideIcon; href: string; match?: string; permission?: Permission; badge?: "live" | "registrations" | "unread" };
+type NavItem =
+  | { heading: string }
+  | { label: string; icon: LucideIcon; href: string; also?: string[]; permission?: Permission; badge?: "live" | "registrations" | "unread" };
 
 const ADMIN_NAV: NavItem[] = [
   { heading: "Main" },
   { label: "Dashboard", icon: Gauge, href: "/admin/dashboard", permission: "dashboard.view" },
-  { heading: "Students" },
   { label: "Student Management", icon: Users, href: "/admin/students", permission: "students.view" },
   { label: "Registration Management", icon: UserPlus, href: "/admin/registrations", permission: "registrations.manage", badge: "registrations" },
   { label: "Payment Management", icon: CreditCard, href: "/admin/payments", permission: "payments.view" },
   { heading: "Question Bank" },
-  { label: "Question Bank", icon: FileQuestionMark, href: "/admin/questions", permission: "questions.manage" },
-  { label: "Question Categories", icon: Network, href: "/admin/categories", permission: "questions.manage" },
-  { heading: "Examinations" },
+  { label: "Question Bank", icon: CircleQuestionMark, href: "/admin/questions", permission: "questions.manage" },
+  { label: "Add Questions", icon: SquarePlus, href: "/admin/questions/add", permission: "questions.manage" },
+  { label: "Question PDFs", icon: FileText, href: "/admin/questions/pdfs", permission: "questions.manage" },
+  { label: "Question Images", icon: ImageUp, href: "/admin/questions/images", permission: "questions.manage" },
+  { label: "Import Questions", icon: FileUp, href: "/admin/questions/import", permission: "questions.manage" },
+  { label: "Categories", icon: Network, href: "/admin/categories", permission: "questions.manage" },
+  { heading: "Exam Management" },
   { label: "Batch Management", icon: Layers, href: "/admin/batches", permission: "batches.manage" },
-  { label: "Examination Management", icon: BookOpen, href: "/admin/exams", permission: "exams.manage" },
-  { label: "Live Exam Control", icon: Radio, href: "/admin/live-control", permission: "exams.control", badge: "live" },
+  { label: "Examination Scheduling", icon: CalendarPlus, href: "/admin/exams/schedule", permission: "exams.manage" },
+  { label: "Examination Management", icon: ClipboardPlus, href: "/admin/exams", also: ["/admin/exams/questions"], permission: "exams.manage" },
+  { label: "Live Exam Control", icon: RadioTower, href: "/admin/live-control", permission: "exams.control", badge: "live" },
   { label: "Exam Monitoring", icon: Monitor, href: "/admin/monitoring", permission: "exams.control" },
-  { heading: "Results" },
-  { label: "Result Management", icon: ClipboardList, href: "/admin/results", permission: "results.manage" },
-  { label: "Scorecard Management", icon: FileHeart, href: "/admin/scorecards", permission: "scorecards.manage" },
-  { heading: "Communication" },
-  { label: "Notifications", icon: Bell, href: "/admin/notifications" },
-  { label: "Email Management", icon: Mail, href: "/admin/emails", permission: "emails.manage" },
+  { heading: "Result Management" },
+  { label: "Result Calculation", icon: Calculator, href: "/admin/results/calculation", permission: "results.manage" },
+  { label: "Review Results", icon: ClipboardCheck, href: "/admin/results", also: ["/admin/results/answers"], permission: "results.manage" },
+  { label: "Publish Results", icon: Megaphone, href: "/admin/results/publish", permission: "results.manage" },
+  { label: "Scorecard Management", icon: FileBadge, href: "/admin/scorecards", permission: "scorecards.manage" },
   { heading: "System" },
+  { label: "Notifications", icon: Bell, href: "/admin/notifications", badge: "unread" },
+  { label: "Email Management", icon: Mails, href: "/admin/emails", permission: "emails.manage" },
   { label: "Reports", icon: ChartColumn, href: "/admin/reports", permission: "reports.view" },
   { label: "Settings", icon: Settings, href: "/admin/settings" },
 ];
 
 function studentNav(d: ShellData | undefined): NavItem[] {
-  const live = d?.badges.liveSessionId;
   return [
-    { heading: "Overview" },
     { label: "Dashboard", icon: LayoutDashboard, href: "/student/dashboard" },
     { label: "My Profile", icon: IdCard, href: "/student/profile" },
-    { label: "My Registration", icon: ClipboardCheck, href: "/student/registration" },
-    { heading: "Payments" },
-    { label: "Payment History", icon: Wallet, href: "/student/payments" },
-    { label: "Download Invoice", icon: Receipt, href: d?.links?.invoice ? `/invoice/${encodeURIComponent(d.links.invoice)}` : "/student/payments", match: "/invoice" },
-    { heading: "Examination" },
-    { label: "My Examination", icon: BookOpen, href: "/student/exams" },
-    { label: "Exam Instructions", icon: ListChecks, href: "/student/instructions" },
-    { label: "Live Exam", icon: Radio, href: live ? `/student/instructions?session=${live}` : "/student/exams", match: "/exam/", badge: live ? "live" : undefined },
-    { heading: "Results" },
+    { label: "My Registration", icon: ClipboardList, href: "/student/registration" },
+    { label: "Payment History", icon: Wallet, href: "/student/payments", also: ["/invoice"] },
+    { label: "My Examinations", icon: NotebookText, href: "/student/exams", also: ["/student/instructions", "/exam/"], badge: d?.badges.liveSessionId ? "live" : undefined },
+    { label: "Question Bank", icon: BookOpenText, href: "/student/question-bank" },
+    { label: "Question Practice", icon: Brain, href: "/student/practice" },
     { label: "My Results", icon: Trophy, href: "/student/results" },
-    { label: "Download Scorecard", icon: FileHeart, href: d?.links?.scorecard ? `/scorecard/${d.links.scorecard}` : "/student/results", match: "/scorecard" },
     { label: "Notifications", icon: Bell, href: "/student/notifications", badge: "unread" },
+    { label: "Download Scorecard", icon: FileBadge, href: d?.links?.scorecard ? `/scorecard/${d.links.scorecard}` : "/student/results", also: ["/scorecard"] },
   ];
+}
+
+/** Top bar search: jumps to a page, or searches students and questions (admin). */
+function Finder({ panel, nav }: { panel: "admin" | "student"; nav: NavItem[] }) {
+  const router = useRouter();
+  const { can } = useAuth();
+  const [q, setQ] = useState("");
+  const [open, setOpen] = useState(false);
+  const ref = useOutside(open, () => setOpen(false));
+  const term = q.trim().toLowerCase();
+  const hits: { label: string; href: string; icon: LucideIcon }[] = [];
+  if (term.length >= 2) {
+    for (const i of nav) if ("href" in i && i.label.toLowerCase().includes(term)) hits.push({ label: i.label, href: i.href, icon: i.icon });
+    if (panel === "admin") {
+      if (can("students.view")) hits.push({ label: `Students matching “${q.trim()}”`, href: `/admin/students?q=${encodeURIComponent(q.trim())}`, icon: Users });
+      if (can("questions.manage")) hits.push({ label: `Questions matching “${q.trim()}”`, href: `/admin/questions?q=${encodeURIComponent(q.trim())}`, icon: CircleQuestionMark });
+    }
+  }
+  const go = (href: string) => {
+    setOpen(false);
+    setQ("");
+    router.push(href);
+  };
+  return (
+    <div className="tb-search hidden md:block" ref={ref}>
+      <Search />
+      <input
+        value={q}
+        aria-label="Search"
+        placeholder={panel === "admin" ? "Search pages, students, questions" : "Search pages"}
+        onChange={(e) => {
+          setQ(e.target.value);
+          setOpen(true);
+        }}
+        onFocus={() => setOpen(true)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" && hits[0]) go(hits[0].href);
+          if (e.key === "Escape") setOpen(false);
+        }}
+      />
+      {open && term.length >= 2 && (
+        <div className="dropdown find-dd">
+          {hits.length ? (
+            hits.map((h) => (
+              <button key={h.href + h.label} type="button" className="dropdown-item" onClick={() => go(h.href)}>
+                <h.icon /> <span className="truncate">{h.label}</span>
+              </button>
+            ))
+          ) : (
+            <div className="px-3 py-2 text-sm text-ink-3">No page matches.</div>
+          )}
+        </div>
+      )}
+    </div>
+  );
 }
 
 function ServerClock() {
@@ -135,7 +191,7 @@ export function AppShell({ panel, title, crumb, children, actions }: { panel: "a
     <div className="app-body">
       <aside className={`sidebar ${open ? "open" : ""}`}>
         <div className="sb-brand">
-          <Brand light href={panel === "admin" ? "/admin/dashboard" : "/student/dashboard"} name={d?.institution.shortName ?? "NEET Model"} sub={d?.institution.tagline ?? "Model Examination"} logoUrl={d?.institution.logoUrl} />
+          <Brand light href={panel === "admin" ? "/admin/dashboard" : "/student/dashboard"} name={d?.institution.shortName} sub={d?.institution.tagline} logoUrl={d?.institution.logoUrl} />
         </div>
         <nav className="sb-nav">
           {visible.map((item, i) =>
@@ -144,7 +200,7 @@ export function AppShell({ panel, title, crumb, children, actions }: { panel: "a
                 {item.heading}
               </div>
             ) : (
-              <Link key={item.label} href={item.href} className={`sb-link ${pathname === item.href.split("?")[0] || (item.match ? pathname.startsWith(item.match) : pathname.startsWith(item.href.split("?")[0] + "/")) ? "active" : ""}`}>
+              <Link key={item.label} href={item.href} className={`sb-link ${pathname === item.href.split("?")[0] || item.also?.some((a) => pathname.startsWith(a)) ? "active" : ""}`}>
                 <item.icon />
                 <span>{item.label}</span>
                 {badgeFor(item.badge)}
@@ -179,6 +235,7 @@ export function AppShell({ panel, title, crumb, children, actions }: { panel: "a
             <h1 className="page-title truncate">{title}</h1>
           </div>
           {actions}
+          <Finder panel={panel} nav={visible} />
           <ServerClock />
           <div className="relative" ref={notifRef}>
             <button type="button" className="tb-btn" aria-label="Notifications" onClick={() => setNotifOpen((v) => !v)}>
@@ -260,7 +317,7 @@ export function AppShell({ panel, title, crumb, children, actions }: { panel: "a
         <main className="content">{loading && !user ? <LoadingBlock /> : children}</main>
         <footer className="app-footer no-print">
           <span>
-            © {new Date().getFullYear()} {d?.institution.name ?? "NEET Model Examination"} · NEET Model Examination Portal
+            © {new Date().getFullYear()} {d?.institution.name ?? "TESTIFY"} · Online Examination & Assessment Platform
           </span>
           <span>Independent model test series — not affiliated with NTA</span>
         </footer>

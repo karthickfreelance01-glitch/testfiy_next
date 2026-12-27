@@ -33,7 +33,7 @@ export default function ForgotPasswordView() {
     <div className="min-h-screen bg-bg flex items-center py-10">
       <div className="w-full mx-auto px-4" style={{ maxWidth: 460 }}>
         <div className="flex justify-center mb-6">
-          <Brand name={inst?.shortName ?? "NEET Model"} sub={inst?.tagline ?? "Model Examination"} logoUrl={inst?.logoUrl} />
+          <Brand name={inst?.shortName ?? "TESTIFY"} sub={inst?.tagline ?? "Learn. Practice. Achieve."} logoUrl={inst?.logoUrl} />
         </div>
         <form className="card-x p-6 md:p-12" onSubmit={submit} noValidate>
           {sent ? (

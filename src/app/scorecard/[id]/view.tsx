@@ -65,7 +65,7 @@ export default function ScorecardView() {
 
   useEffect(() => {
     if (!sc?.verifyUrl) return;
-    QRCode.toDataURL(sc.verifyUrl, { width: 220, margin: 1, errorCorrectionLevel: "M", color: { dark: "#071a3a", light: "#ffffff" } })
+    QRCode.toDataURL(sc.verifyUrl, { width: 220, margin: 1, errorCorrectionLevel: "M", color: { dark: "#05152B", light: "#ffffff" } })
       .then(setQr)
       .catch(() => setQr(null));
   }, [sc?.verifyUrl]);

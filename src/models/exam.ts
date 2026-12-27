@@ -120,7 +120,27 @@ export class ExamSession extends Model<
   declare batch?: NonAttribute<Batch>;
 }
 
+/** A student assigned to a session individually, on top of its batch. */
+export class SessionStudent extends Model<InferAttributes<SessionStudent>, InferCreationAttributes<SessionStudent>> {
+  declare id: CreationOptional<number>;
+  declare sessionId: number;
+  declare studentId: number;
+  declare createdAt: CreationOptional<Date>;
+  declare updatedAt: CreationOptional<Date>;
+}
+
 export function initExamModels(sequelize: Sequelize) {
+  SessionStudent.init(
+    {
+      id: { type: DataTypes.INTEGER, autoIncrement: true, primaryKey: true },
+      sessionId: { type: DataTypes.INTEGER, allowNull: false },
+      studentId: { type: DataTypes.INTEGER, allowNull: false },
+      createdAt: DataTypes.DATE,
+      updatedAt: DataTypes.DATE,
+    },
+    { sequelize, tableName: "session_students" }
+  );
+
   Batch.init(
     {
       id: { type: DataTypes.INTEGER, autoIncrement: true, primaryKey: true },

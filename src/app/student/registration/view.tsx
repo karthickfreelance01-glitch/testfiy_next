@@ -94,7 +94,7 @@ export default function Registration() {
                         // eslint-disable-next-line @next/next/no-img-element
                         <img src={p.photoUrl} alt="Photograph" className="mx-auto object-cover rounded-xl border border-line" style={{ width: 120, height: 146 }} />
                       ) : (
-                        <span className="avatar mx-auto !rounded-xl !text-3xl" style={{ background: p.avatarColor ?? "#123274", width: 120, height: 146 }}>
+                        <span className="avatar mx-auto !rounded-xl !text-3xl" style={{ background: p.avatarColor ?? "#102D52", width: 120, height: 146 }}>
                           {initials(p.name)}
                         </span>
                       )}
