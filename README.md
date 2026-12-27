@@ -70,3 +70,4 @@ All seeded accounts use the password you put in `SEED_DEFAULT_PASSWORD`.
 - The prototype only contains 12 sample questions. Add more in Admin > Question bank (or CSV import) before creating a full 180-question exam.
 - Live exam updates use polling (every few seconds); no websocket server is required.
 "# testfiy" 
+"# testfiy_next" 
