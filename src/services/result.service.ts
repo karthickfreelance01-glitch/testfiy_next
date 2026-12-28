@@ -4,6 +4,7 @@ import { forbidden, notFound } from "@/lib/errors";
 import { decimalToWords, fmtDate, numberToWords } from "@/lib/format";
 import { scorecardHash } from "@/lib/ids";
 import { can } from "@/lib/permissions";
+import { isAddedSubject } from "@/lib/subjects";
 import { db, type Result, type User } from "@/models";
 import type { SubjectScores } from "@/models/attempt";
 import { audit } from "./audit.service";
@@ -47,6 +48,9 @@ export function serializeResult(r: Result) {
     physics: score(ss, "PHY"),
     chemistry: score(ss, "CHE"),
     biology: score(ss, "BIO") ?? ((score(ss, "BOT") ?? 0) + (score(ss, "ZOO") ?? 0)),
+    addedScores: Object.entries(ss)
+      .filter(([code]) => isAddedSubject(code))
+      .map(([code, x]) => ({ code, name: x.name ?? code, score: x.score })),
     subjectScores: ss,
     overallRank: r.overallRank,
     overallTotal: r.overallTotal,
@@ -229,7 +233,9 @@ export async function getScorecard(resultId: number, viewer: User, countDownload
   const examSubjects = await ExamSubject.findAll({ where: { examId: r.examId }, include: [{ model: Subject, as: "subject" }] });
   const ss = r.subjectScores ?? {};
   const pos = Number(r.exam.positiveMarks);
-  const order = ["PHY", "CHE", "BOT", "ZOO"];
+  const added = Object.keys(ss).filter(isAddedSubject).sort();
+  const order = ["PHY", "CHE", "BOT", "ZOO", ...added];
+  const nameOf = (code: string) => SUBJECT_NAMES[code] ?? ss[code].name ?? code;
   const analysis = order
     .filter((code) => ss[code])
     .map((code) => {
@@ -237,7 +243,7 @@ export async function getScorecard(resultId: number, viewer: User, countDownload
       const questions = examSubjects.find((e) => e.subject?.code === code)?.questionCount ?? (x.max ? x.max / pos : null);
       return {
         code,
-        name: SUBJECT_NAMES[code],
+        name: nameOf(code),
         questions,
         attempted: x.attempted ?? null,
         correct: x.correct ?? null,
@@ -250,11 +256,11 @@ export async function getScorecard(resultId: number, viewer: User, countDownload
         accuracy: x.attempted ? Math.round(((x.correct ?? 0) / x.attempted) * 1000) / 10 : null,
       };
     });
-  const performance = ["BIO", "CHE", "PHY"]
+  const performance = ["BIO", "CHE", "PHY", ...added]
     .filter((code) => ss[code])
     .map((code) => ({
       code,
-      name: SUBJECT_NAMES[code],
+      name: nameOf(code),
       score: ss[code].score,
       max: ss[code].max,
       percentage: ss[code].score !== null && ss[code].max ? Math.round(((ss[code].score as number) / ss[code].max) * 10000) / 100 : null,

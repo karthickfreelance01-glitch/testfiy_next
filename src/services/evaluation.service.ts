@@ -39,6 +39,7 @@ export async function evaluateSession(sessionId: number, transaction?: Transacti
   });
   const subjects = await Subject.findAll({ transaction });
   const codeOf = new Map(subjects.map((s) => [s.id, s.code]));
+  const nameOf = new Map(subjects.map((s) => [s.code, s.shortName]));
   const key = new Map(paper.map((p) => [p.questionId, { correct: p.question!.correctOption, subject: codeOf.get(p.subjectId) ?? "OTH" }]));
   const perSubjectCount = new Map<string, number>();
   for (const k of key.values()) perSubjectCount.set(k.subject, (perSubjectCount.get(k.subject) ?? 0) + 1);
@@ -56,7 +57,7 @@ export async function evaluateSession(sessionId: number, transaction?: Transacti
   for (const a of attempts) {
     const scores: SubjectScores = {};
     for (const [code, count] of perSubjectCount) {
-      scores[code] = { score: 0, max: count * pos, attempted: 0, correct: 0, incorrect: 0, unattempted: count, positive: 0, negative: 0 };
+      scores[code] = { name: nameOf.get(code), score: 0, max: count * pos, attempted: 0, correct: 0, incorrect: 0, unattempted: count, positive: 0, negative: 0 };
     }
     let correct = 0;
     let incorrect = 0;

@@ -124,6 +124,14 @@ export async function adminDashboard(range: DashboardRange = "month") {
     { type: QueryTypes.SELECT }
   )) as { id: number; title: string; code: string; phy: string | null; che: string | null; bot: string | null; zoo: string | null; bio: string | null }[];
 
+  const addedAverages = (await sequelize.query(
+    `SELECT r.exam_id AS id, k.key AS code, MAX(k.value->>'name') AS name, AVG((k.value->>'score')::numeric) AS avg
+       FROM results r CROSS JOIN LATERAL jsonb_each(r.subject_scores) k
+      WHERE k.key NOT IN ('PHY','CHE','BOT','ZOO','BIO')
+      GROUP BY r.exam_id, k.key ORDER BY k.key`,
+    { type: QueryTypes.SELECT }
+  )) as { id: number; code: string; name: string | null; avg: string | null }[];
+
   // Score distribution for the latest exam with results
   const latest = await R.findOne({ order: [["createdAt", "DESC"]], include: ["exam"] });
   let distribution = null;
@@ -180,6 +188,9 @@ export async function adminDashboard(range: DashboardRange = "month") {
         BOT: e.bot === null ? null : Math.round(Number(e.bot) * 10) / 10,
         ZOO: e.zoo === null ? null : Math.round(Number(e.zoo) * 10) / 10,
         BIO: e.bio === null ? null : Math.round(Number(e.bio) * 10) / 10,
+        added: addedAverages
+          .filter((a) => a.id === e.id && a.avg !== null)
+          .map((a) => ({ code: a.code, name: a.name ?? a.code, avg: Math.round(Number(a.avg) * 10) / 10 })),
       })),
       distribution,
     },

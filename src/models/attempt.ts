@@ -62,6 +62,8 @@ export class AttemptAnswer extends Model<
 }
 
 export interface SubjectScore {
+  /** Display name, stored for subjects an administrator added. */
+  name?: string;
   score: number | null;
   max: number;
   attempted?: number;
@@ -72,7 +74,7 @@ export interface SubjectScore {
   negative?: number;
   percentile?: number | null;
 }
-/** Keyed by subject code (PHY, CHE, BOT, ZOO) plus the derived "BIO" total. */
+/** Keyed by subject code (PHY, CHE, BOT, ZOO and any added one) plus the derived "BIO" total. */
 export type SubjectScores = Record<string, SubjectScore>;
 
 export class Result extends Model<InferAttributes<Result>, InferCreationAttributes<Result>> {

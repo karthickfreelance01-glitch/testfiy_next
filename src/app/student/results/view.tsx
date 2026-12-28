@@ -7,9 +7,11 @@ import { AppShell } from "@/components/app-shell";
 import { Ring } from "@/components/charts";
 import { useApi } from "@/hooks/use-api";
 import { fmtDate, fmtDateTime } from "@/lib/format";
+import { isAddedSubject } from "@/lib/subjects";
 import { Async, Card, EmptyState, PageHead, Pill, Progress, Select, StatCard } from "@/components/ui";
 
 interface SubjectScore {
+  name?: string;
   score: number | null;
   max: number;
   attempted?: number;
@@ -117,7 +119,8 @@ export default function StudentResults() {
 function ResultDetail({ r }: { r: Res }) {
   const ss = r.subjectScores ?? {};
   const rows = ROWS.filter(([c]) => ss[c]);
-  if (!rows.length && ss.BIO) rows.push(["BIO", "Biology", "!bg-green"]);
+  for (const [c, x] of Object.entries(ss)) if (isAddedSubject(c)) rows.push([c, x.name ?? c, "!bg-gold"]);
+  if (!ss.BOT && !ss.ZOO && ss.BIO) rows.push(["BIO", "Biology", "!bg-green"]);
   const sum = (k: keyof SubjectScore) => rows.reduce((s, [c]) => s + Number(ss[c][k] ?? 0), 0);
   return (
     <>

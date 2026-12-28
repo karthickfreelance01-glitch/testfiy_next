@@ -299,8 +299,9 @@ export default function RegisterView() {
             </div>
           </form>
 
-          <div>
-            <div className="card-x mb-6 lg:sticky lg:top-24">
+          {/* Both cards stick together, and only on screens tall enough to show them both. */}
+          <div className="grid gap-6 content-start self-start [@media(min-width:1024px)_and_(min-height:820px)]:sticky [@media(min-width:1024px)_and_(min-height:820px)]:top-24">
+            <div className="card-x">
               <div className="card-x-head">
                 <h6>Order summary</h6>
               </div>

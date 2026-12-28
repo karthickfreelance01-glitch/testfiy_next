@@ -7,6 +7,7 @@ import { NamedIcon } from "@/components/icon";
 import { useSubmit } from "@/components/password-form";
 import { useApi } from "@/hooks/use-api";
 import { http } from "@/lib/client";
+import { isCoreSubject } from "@/lib/subjects";
 import { useConfirm, useToast } from "@/components/providers";
 import { Async, Field, Input, Modal, PageHead, Pill, Select, Spinner, Switch, type Tone } from "@/components/ui";
 
@@ -31,8 +32,21 @@ type Editing = { subjectId: number; topic: Topic | null };
 export default function CategoriesView() {
   const state = useApi<Subject[]>("/api/admin/subjects");
   const [editing, setEditing] = useState<Editing | null>(null);
+  const [addingSubject, setAddingSubject] = useState(false);
   const toast = useToast();
   const confirm = useConfirm();
+
+  const removeSubject = async (s: Subject) => {
+    const ok = await confirm({ title: "Delete subject?", message: `"${s.name}" will be removed.`, confirmText: "Delete subject", tone: "rose" });
+    if (!ok) return;
+    try {
+      await http.del(`/api/admin/subjects/${s.id}`);
+      toast.success("Subject deleted", s.name);
+      void state.reload();
+    } catch (e) {
+      toast.error("Could not delete", (e as Error).message);
+    }
+  };
 
   const remove = async (t: Topic) => {
     const ok = await confirm({
@@ -57,9 +71,14 @@ export default function CategoriesView() {
         title="Subjects & topics"
         sub="Organise the question bank by subject and topic. Examinations use these to pick questions."
         actions={
-          <button type="button" className="btn btn-navy" disabled={!state.data?.length} onClick={() => setEditing({ subjectId: state.data![0].id, topic: null })}>
-            <Plus /> Add topic
-          </button>
+          <div className="flex gap-2 flex-wrap">
+            <button type="button" className="btn btn-ghost" onClick={() => setAddingSubject(true)}>
+              <Plus /> Add subject
+            </button>
+            <button type="button" className="btn btn-navy" disabled={!state.data?.length} onClick={() => setEditing({ subjectId: state.data![0].id, topic: null })}>
+              <Plus /> Add topic
+            </button>
+          </div>
         }
       />
       <Async state={state}>
@@ -79,9 +98,16 @@ export default function CategoriesView() {
                       </small>
                     </div>
                   </div>
-                  <button type="button" className="btn btn-ghost btn-icon btn-sm" title={`Add topic to ${s.name}`} onClick={() => setEditing({ subjectId: s.id, topic: null })}>
-                    <Plus />
-                  </button>
+                  <span className="flex gap-1 shrink-0">
+                    <button type="button" className="btn btn-ghost btn-icon btn-sm" title={`Add topic to ${s.name}`} onClick={() => setEditing({ subjectId: s.id, topic: null })}>
+                      <Plus />
+                    </button>
+                    {!isCoreSubject(s.code) && s.topics.length === 0 && (
+                      <button type="button" className="btn btn-ghost btn-icon btn-sm text-rose" title={`Delete ${s.name}`} onClick={() => void removeSubject(s)}>
+                        <Trash2 />
+                      </button>
+                    )}
+                  </span>
                 </div>
                 <div className="card-x-body !pt-1">
                   {s.topics.length === 0 ? (
@@ -112,6 +138,15 @@ export default function CategoriesView() {
           </div>
         )}
       </Async>
+      {addingSubject && (
+        <SubjectForm
+          onClose={() => setAddingSubject(false)}
+          onSaved={() => {
+            setAddingSubject(false);
+            void state.reload();
+          }}
+        />
+      )}
       {editing && state.data && (
         <TopicForm
           subjects={state.data}
@@ -124,6 +159,45 @@ export default function CategoriesView() {
         />
       )}
     </AppShell>
+  );
+}
+
+function SubjectForm({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
+  const [name, setName] = useState("");
+  const { errors, saving, submit } = useSubmit();
+  const save = async () => {
+    const r = await submit(() => http.post("/api/admin/subjects", { name }), "Subject added");
+    if (r) onSaved();
+  };
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      title="Add subject"
+      footer={
+        <>
+          <button type="button" className="btn btn-ghost" onClick={onClose}>
+            Cancel
+          </button>
+          <button type="button" className="btn btn-navy" disabled={saving} onClick={() => void save()}>
+            {saving && <Spinner />} Save
+          </button>
+        </>
+      }
+    >
+      <form
+        className="grid gap-4"
+        noValidate
+        onSubmit={(e) => {
+          e.preventDefault();
+          void save();
+        }}
+      >
+        <Field label="Subject name" required error={errors.name} hint="Add its topics next. Examinations include it only when you tick it.">
+          <Input value={name} maxLength={40} invalid={!!errors.name} autoFocus onChange={(e) => setName(e.target.value)} />
+        </Field>
+      </form>
+    </Modal>
   );
 }
 

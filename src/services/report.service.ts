@@ -2,6 +2,7 @@ import "server-only";
 import { Op, QueryTypes } from "sequelize";
 import { badRequest } from "@/lib/errors";
 import { fmtDate, fmtDateTime } from "@/lib/format";
+import { addedColumns, addedScore } from "@/lib/subjects";
 import { db } from "@/models";
 import { exportStudents } from "./student.service";
 import { exportSessionResults } from "./result.service";
@@ -95,11 +96,12 @@ export async function buildReport(type: ReportType, opts: { from?: string; to?: 
       if (!opts.sessionId) throw badRequest("Choose an examination and batch.");
       const session = await ES.findByPk(opts.sessionId, { include: ["exam", "batch"] });
       const rows = await exportSessionResults(opts.sessionId);
+      const added = addedColumns(rows);
       return {
         title: "Examination result sheet",
         subtitle: `${session?.exam?.title ?? ""} · ${session?.batch?.name ?? ""}`,
-        headers: ["Batch rank", "Overall rank", "Reg. No.", "Roll No.", "Name", "Category", "Physics", "Chemistry", "Biology", "Correct", "Incorrect", "Total", "Percentage", "Percentile", "Status"],
-        rows: rows.map((x) => [x.batchRank, x.overallRank, x.student?.regNo ?? "", x.rollNo, x.student?.name ?? "", x.category, x.physics, x.chemistry, x.biology, x.correct, x.incorrect, x.totalScore, x.percentage, x.percentile, x.qualified ? "Qualified" : "Not qualified"]),
+        headers: ["Batch rank", "Overall rank", "Reg. No.", "Roll No.", "Name", "Category", "Physics", "Chemistry", "Biology", ...added.map((s) => s.name), "Correct", "Incorrect", "Total", "Percentage", "Percentile", "Status"],
+        rows: rows.map((x) => [x.batchRank, x.overallRank, x.student?.regNo ?? "", x.rollNo, x.student?.name ?? "", x.category, x.physics, x.chemistry, x.biology, ...added.map((s) => addedScore(x, s.code)), x.correct, x.incorrect, x.totalScore, x.percentage, x.percentile, x.qualified ? "Qualified" : "Not qualified"]),
       };
     }
     case "subjects": {
@@ -113,7 +115,7 @@ export async function buildReport(type: ReportType, opts: { from?: string; to?: 
                 COUNT(*) AS n
            FROM results r
            JOIN exams e ON e.id = r.exam_id
-           CROSS JOIN (VALUES ('PHY'),('CHE'),('BOT'),('ZOO'),('BIO')) AS k(code)
+           CROSS JOIN LATERAL jsonb_object_keys(r.subject_scores) AS k(code)
            ${where}
             ${where ? "AND" : "WHERE"} (r.subject_scores -> k.code) IS NOT NULL
           GROUP BY e.title, e.code, k.code ORDER BY e.code, k.code`,
@@ -132,7 +134,8 @@ export async function buildReport(type: ReportType, opts: { from?: string; to?: 
           GROUP BY t.name, s.name, s.sort_order ORDER BY s.sort_order, t.name`,
         { replacements: { examId: opts.examId ?? null }, type: QueryTypes.SELECT }
       )) as { topic: string; subject: string; attempted: string; accuracy: string }[];
-      const names: Record<string, string> = { PHY: "Physics", CHE: "Chemistry", BOT: "Botany", ZOO: "Zoology", BIO: "Biology (total)" };
+      const added = await db().Subject.findAll({ attributes: ["code", "name"] });
+      const names: Record<string, string> = { ...Object.fromEntries(added.map((s) => [s.code, s.name])), PHY: "Physics", CHE: "Chemistry", BOT: "Botany", ZOO: "Zoology", BIO: "Biology (total)" };
       return {
         title: "Subject analysis",
         subtitle: "Average, highest and accuracy by subject and topic",

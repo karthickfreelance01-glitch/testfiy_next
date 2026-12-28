@@ -4,8 +4,9 @@ import type { z } from "zod";
 import { parseCsv } from "@/lib/csv";
 import { parseXlsx } from "@/lib/xlsx";
 import { badRequest, conflict, notFound } from "@/lib/errors";
+import { isCoreSubject } from "@/lib/subjects";
 import { db, type Question, type User } from "@/models";
-import type { questionSchema, topicSchema } from "@/validations/admin";
+import type { questionSchema, subjectSchema, topicSchema } from "@/validations/admin";
 import { questionSchema as questionValidator } from "@/validations/admin";
 import { IMAGE_MAX_BYTES } from "@/validations/auth";
 import { audit } from "./audit.service";
@@ -41,6 +42,48 @@ export async function listSubjectsWithTopics() {
       questionCount: byTopic.get(t.id) ?? 0,
     })),
   }));
+}
+
+/** A short unique code from the name: "Mathematics" → MAT. BIO is the derived Biology total. */
+function subjectCode(name: string, taken: string[]): string {
+  const base = name.toUpperCase().replace(/[^A-Z]/g, "").slice(0, 3) || "SUB";
+  const used = new Set([...taken, "BIO", "OTH"]);
+  let code = base;
+  for (let n = 2; used.has(code); n++) code = `${base}${n}`;
+  return code;
+}
+
+export async function createSubject(admin: User, input: z.infer<typeof subjectSchema>, ip: string) {
+  const { Subject } = db();
+  const all = await Subject.findAll();
+  const label = input.name.toLowerCase();
+  // Import files and reports find subjects by name, so a name must mean only one subject.
+  const clash = label === "biology" || SUBJECT_ALIASES[label] || all.some((s) => [s.name, s.shortName].some((n) => n.toLowerCase() === label));
+  if (clash) throw badRequest("That subject already exists.", { name: "Already exists" });
+  const subject = await Subject.create({
+    code: subjectCode(input.name, all.map((s) => s.code)),
+    name: input.name,
+    shortName: input.name,
+    icon: "file-text",
+    tone: "gold",
+    sortOrder: Math.max(0, ...all.map((s) => s.sortOrder)) + 1,
+  });
+  await audit({ action: "subject.created", message: `Added subject ${subject.name}`, actor: admin, entityType: "subject", entityId: subject.id, ip });
+  return subject;
+}
+
+/** Only an added subject that nothing uses yet can be removed. */
+export async function deleteSubject(admin: User, id: number, ip: string) {
+  const { Subject, Topic, Question: Q, ExamSubject } = db();
+  const subject = await Subject.findByPk(id);
+  if (!subject) throw notFound("Subject");
+  if (isCoreSubject(subject.code)) throw conflict("The four NEET subjects cannot be deleted.");
+  const where = { subjectId: id };
+  if ((await Topic.count({ where })) || (await Q.count({ where })) || (await ExamSubject.count({ where }))) {
+    throw conflict("This subject has topics, questions or examinations. Delete its topics first.");
+  }
+  await subject.destroy();
+  await audit({ action: "subject.deleted", message: `Deleted subject ${subject.name}`, actor: admin, entityType: "subject", entityId: id, level: "warning", ip });
 }
 
 export async function saveTopic(admin: User, input: z.infer<typeof topicSchema>, id: number | null, ip: string) {
@@ -132,7 +175,8 @@ export async function listQuestions(query: QuestionListQuery) {
     subQuery: false,
   });
   const stats = (await Q.findAll({
-    attributes: ["subjectId", [fn("COUNT", col("Question.id")), "n"]],
+    // Not col("Question.id"): the production build renames model classes, and the table alias with them.
+    attributes: ["subjectId", [fn("COUNT", col("id")), "n"]],
     where: { status: { [Op.ne]: "archived" } },
     group: ["subjectId"],
     raw: true,
@@ -364,8 +408,8 @@ export async function importQuestions(admin: User, file: File, ip: string, check
     };
     found.push(line);
 
-    const code = SUBJECT_ALIASES[cell("subject").toLowerCase()];
-    const subject = subjects.find((s) => s.code === code);
+    const label = cell("subject").toLowerCase();
+    const subject = subjects.find((s) => s.code === SUBJECT_ALIASES[label] || [s.name, s.shortName].some((n) => n.toLowerCase() === label));
     if (!subject) {
       line.problem = `Unknown subject "${cell("subject")}"`;
       continue;

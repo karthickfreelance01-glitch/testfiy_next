@@ -12,6 +12,7 @@ import { useApi, useDebounced } from "@/hooks/use-api";
 import { useAdminOptions, type AdminOptions } from "@/hooks/use-options";
 import { http, qs } from "@/lib/client";
 import { fmtDate } from "@/lib/format";
+import { isCoreSubject } from "@/lib/subjects";
 
 interface Session {
   id: number;
@@ -172,7 +173,7 @@ function ScheduleForm({ exam, options, onSaved }: { exam: Detail | null; options
 
   const subjects = exam
     ? exam.subjects
-    : options.subjects.map((s) => ({ subjectId: s.id, questionCount: 45, easyPct: 30, mediumPct: 50, hardPct: 20, selectionMode: "random" as const }));
+    : options.subjects.filter((s) => isCoreSubject(s.code)).map((s) => ({ subjectId: s.id, questionCount: 45, easyPct: 30, mediumPct: 50, hardPct: 20, selectionMode: "random" as const }));
   const totalQuestions = subjects.reduce((a, s) => a + s.questionCount, 0);
 
   const save = async (e: FormEvent, schedule: boolean) => {

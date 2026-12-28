@@ -7,6 +7,7 @@ import { AppShell } from "@/components/app-shell";
 import { useApi } from "@/hooks/use-api";
 import { useCountdown } from "@/components/countdown";
 import { fmtClock, fmtDate, fmtMobile, greeting, timeAgo } from "@/lib/format";
+import { isAddedSubject } from "@/lib/subjects";
 import { useToast } from "@/components/providers";
 import { Async, Avatar, Card, EmptyState, Pill, Progress, StatCard, StatusPill } from "@/components/ui";
 
@@ -32,7 +33,7 @@ interface Dash {
   live: (Upcoming & { startedAt: string | null; remainingSeconds: number }) | null;
   stats: { taken: number; examsIncluded: number | null; bestScore: number | null; bestMax: number | null; bestRank: number | null; bestRankExam: string | null; accuracy: number | null };
   upcoming: Upcoming[];
-  lastResult: { resultId: number; exam: string; batch: string; heldOn: string | null; totalScore: number; maxScore: number; batchRank: number | null; batchTotal: number | null; subjectScores: Record<string, { score: number | null; max: number }> } | null;
+  lastResult: { resultId: number; exam: string; batch: string; heldOn: string | null; totalScore: number; maxScore: number; batchRank: number | null; batchTotal: number | null; subjectScores: Record<string, { name?: string; score: number | null; max: number }> } | null;
   notifications: { id: number; title: string; message: string; tone: string | null; createdAt: string }[];
 }
 
@@ -218,7 +219,12 @@ export default function StudentDashboard() {
                           {d.lastResult.batchRank ? ` · Rank ${d.lastResult.batchRank} of ${d.lastResult.batchTotal ?? "—"}` : ""}
                         </small>
                         <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mt-3 text-sm">
-                          {SUBJECT_BARS.filter(([c]) => d.lastResult!.subjectScores?.[c] && !(c === "BIO" && d.lastResult!.subjectScores.BOT)).map(([c, n, cls]) => {
+                          {[
+                            ...SUBJECT_BARS,
+                            ...Object.entries(d.lastResult.subjectScores ?? {})
+                              .filter(([c]) => isAddedSubject(c))
+                              .map(([c, x]): [string, string, string] => [c, x.name ?? c, "!bg-gold"]),
+                          ].filter(([c]) => d.lastResult!.subjectScores?.[c] && !(c === "BIO" && d.lastResult!.subjectScores.BOT)).map(([c, n, cls]) => {
                             const x = d.lastResult!.subjectScores[c];
                             return (
                               <div key={c}>

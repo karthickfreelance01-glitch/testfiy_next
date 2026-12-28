@@ -28,7 +28,7 @@ interface Report {
 }
 
 const COLUMNS: [string, string][] = [
-  ["subject", "Physics, Chemistry, Botany or Zoology"],
+  ["subject", "Physics, Chemistry, Botany, Zoology or a subject you added"],
   ["topic", "A topic of that subject (see Categories)"],
   ["difficulty", "Easy, Medium or Hard"],
   ["question", "The full question text"],

@@ -265,12 +265,12 @@ export async function monitorSession(s: ExamSession) {
     : [];
   const bySubject = attempts.length
     ? ((await sequelize.query(
-        `SELECT s.code, COUNT(*) AS n
+        `SELECT CASE WHEN s.code IN ('PHY','CHE','BOT','ZOO') THEN s.code ELSE s.short_name END AS code, COUNT(*) AS n
            FROM attempt_answers aa
            JOIN questions q ON q.id = aa.question_id
            JOIN subjects s ON s.id = q.subject_id
           WHERE aa.attempt_id IN (:ids) AND aa.selected_option IS NOT NULL
-          GROUP BY s.code`,
+          GROUP BY 1`,
         { replacements: { ids: attempts.map((a) => a.id) }, type: QueryTypes.SELECT }
       )) as { code: string; n: string }[])
     : [];

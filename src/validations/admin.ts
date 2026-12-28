@@ -93,6 +93,10 @@ export const registrationActionSchema = z.object({
 });
 
 // ------------------------------------------------------------ question bank
+export const subjectSchema = z.object({
+  name: z.string().trim().min(1, "Enter the subject name.").max(40, "Use 40 characters or fewer."),
+});
+
 export const topicSchema = z.object({
   subjectId: id,
   name: z.string().trim().min(1, "Enter the topic name.").max(120),

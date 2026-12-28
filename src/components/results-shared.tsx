@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { Select, UserCell } from "@/components/ui";
+import { addedColumns, addedScore, type AddedScore } from "@/lib/subjects";
 
 /** Pieces shared by the Result Calculation and Publish Results pages. */
 
@@ -25,6 +26,7 @@ export interface ResultRow {
   physics: number | null;
   chemistry: number | null;
   biology: number | null;
+  addedScores: AddedScore[];
   batchRank: number | null;
 }
 
@@ -58,6 +60,9 @@ export function MarksTable({ rows, sessionId }: { rows: ResultRow[]; sessionId: 
             <th className="!text-center">Physics</th>
             <th className="!text-center">Chemistry</th>
             <th className="!text-center">Biology</th>
+            {addedColumns(rows).map((s) => (
+              <th key={s.code} className="!text-center">{s.name}</th>
+            ))}
             <th className="!text-center">Correct</th>
             <th className="!text-center">Incorrect</th>
             <th className="!text-center">Total</th>
@@ -76,6 +81,9 @@ export function MarksTable({ rows, sessionId }: { rows: ResultRow[]; sessionId: 
               <td className="text-center">{r.physics ?? "—"}</td>
               <td className="text-center">{r.chemistry ?? "—"}</td>
               <td className="text-center">{r.biology ?? "—"}</td>
+              {addedColumns(rows).map((s) => (
+                <td key={s.code} className="text-center">{addedScore(r, s.code) ?? "—"}</td>
+              ))}
               <td className="text-center text-green">{r.correct}</td>
               <td className="text-center text-rose">{r.incorrect}</td>
               <td className="text-center font-bold">

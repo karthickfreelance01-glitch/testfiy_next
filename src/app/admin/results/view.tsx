@@ -10,6 +10,7 @@ import { useApi, usePaged } from "@/hooks/use-api";
 import { useListQuery } from "@/hooks/use-list";
 import { download, http } from "@/lib/client";
 import { fmtDateTime } from "@/lib/format";
+import { addedColumns, addedScore, type AddedScore } from "@/lib/subjects";
 import { useConfirm, useToast } from "@/components/providers";
 import { EmptyState, LoadingBlock, Pagination, Pill, PageHead, SearchBox, SortTh, Spinner, StatCard, StatusPill, UserCell } from "@/components/ui";
 
@@ -36,6 +37,7 @@ interface Result {
   physics: number | null;
   chemistry: number | null;
   biology: number | null;
+  addedScores: AddedScore[];
   batchRank: number | null;
   overallRank: number | null;
   qualified: boolean;
@@ -194,6 +196,9 @@ function SessionResults({ sessionId, options, onPick, onStatus }: { sessionId: n
                   <th className="!text-center">Physics</th>
                   <th className="!text-center">Chemistry</th>
                   <th className="!text-center">Biology</th>
+                  {addedColumns(state.rows).map((s) => (
+                    <th key={s.code} className="!text-center">{s.name}</th>
+                  ))}
                   <th className="!text-center">Correct</th>
                   <th className="!text-center">Wrong</th>
                   <SortTh label="Total" field="total" sort={list.sort} order={list.order} onSort={list.onSort} className="!text-center" />
@@ -216,6 +221,9 @@ function SessionResults({ sessionId, options, onPick, onStatus }: { sessionId: n
                     <td className="text-center">{r.physics ?? "—"}</td>
                     <td className="text-center">{r.chemistry ?? "—"}</td>
                     <td className="text-center">{r.biology ?? "—"}</td>
+                    {addedColumns(state.rows).map((s) => (
+                      <td key={s.code} className="text-center">{addedScore(r, s.code) ?? "—"}</td>
+                    ))}
                     <td className="text-center text-green">{r.correct}</td>
                     <td className="text-center text-rose">{r.incorrect}</td>
                     <td className="text-center t-strong">

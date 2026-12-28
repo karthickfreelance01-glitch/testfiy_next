@@ -36,7 +36,7 @@ interface Dash {
   charts: {
     monthly: { label: string; registrations: number; revenue: number }[];
     paymentStatus: { captured: number; pending: number; failed: number; refunded: number };
-    subjectAverages: { exam: string; PHY: number | null; CHE: number | null; BOT: number | null; ZOO: number | null; BIO: number | null }[];
+    subjectAverages: { exam: string; PHY: number | null; CHE: number | null; BOT: number | null; ZOO: number | null; BIO: number | null; added: { code: string; name: string; avg: number }[] }[];
     distribution: null | { exam: string; labels: string[]; counts: number[] };
   };
   recentStudents: { id: number; name: string; regNo: string; email: string; avatarColor: string | null; photoUrl: string | null; batch: { name: string } | null; paymentStatus: string }[];
@@ -78,6 +78,7 @@ export default function AdminDashboard() {
           const subjects = (["PHY", "CHE", "BOT", "ZOO", "BIO"] as const).filter((k) => d.charts.subjectAverages.some((e) => e[k] !== null));
           const SUBJECT_NAME: Record<string, string> = { PHY: "Physics", CHE: "Chemistry", BOT: "Botany", ZOO: "Zoology", BIO: "Biology" };
           const SUBJECT_COLOR: Record<string, string> = { PHY: PALETTE.navy, CHE: PALETTE.teal, BOT: PALETTE.green, ZOO: PALETTE.violet, BIO: PALETTE.gold };
+          const added = [...new Map(d.charts.subjectAverages.flatMap((e) => e.added).map((a) => [a.code, a.name]))];
           return (
             <>
               {d.live && (
@@ -160,7 +161,10 @@ export default function AdminDashboard() {
               <div className="grid xl:grid-cols-2 gap-6 mb-6">
                 <Card title="Examination performance" actions={<small className="text-ink-3">Average score by subject</small>}>
                   {d.charts.subjectAverages.length ? (
-                    <BarChart labels={d.charts.subjectAverages.map((e) => e.exam)} datasets={subjects.map((k) => ({ label: SUBJECT_NAME[k], data: d.charts.subjectAverages.map((e) => e[k] ?? 0), color: SUBJECT_COLOR[k] }))} height={240} />
+                    <BarChart labels={d.charts.subjectAverages.map((e) => e.exam)} datasets={[
+                      ...subjects.map((k) => ({ label: SUBJECT_NAME[k], data: d.charts.subjectAverages.map((e) => e[k] ?? 0), color: SUBJECT_COLOR[k] })),
+                      ...added.map(([code, name]) => ({ label: name, data: d.charts.subjectAverages.map((e) => e.added.find((a) => a.code === code)?.avg ?? 0), color: PALETTE.rose })),
+                    ]} height={240} />
                   ) : (
                     <EmptyState title="No results yet" message="Averages appear once results are evaluated." />
                   )}

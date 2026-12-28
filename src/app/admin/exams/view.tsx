@@ -9,6 +9,7 @@ import { useApi } from "@/hooks/use-api";
 import { useAdminOptions, type AdminOptions } from "@/hooks/use-options";
 import { http, qs } from "@/lib/client";
 import { fmtClock, fmtDate } from "@/lib/format";
+import { isCoreSubject } from "@/lib/subjects";
 import { useAuth, useConfirm, useToast } from "@/components/providers";
 import { Async, EmptyState, Field, Input, LoadingBlock, Menu, Modal, PageHead, SearchBox, Select, Spinner, StatusPill, Switch, Textarea } from "@/components/ui";
 
@@ -247,7 +248,7 @@ function ExamFormInner({ exam, options, onClose, onSaved }: { exam: ExamDetail |
       return {
         subjectId: s.id,
         name: s.name,
-        include: exam ? !!cur : true,
+        include: exam ? !!cur : isCoreSubject(s.code),
         questionCount: String(cur?.questionCount ?? 45),
         easyPct: String(cur?.easyPct ?? 30),
         mediumPct: String(cur?.mediumPct ?? 50),
