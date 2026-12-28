@@ -139,8 +139,9 @@
   .card-hover:hover { transform: translateY(-4px); box-shadow: var(--shadow); }
 
   .stat { padding: 1.25rem 1.35rem; display: flex; gap: 1rem; align-items: flex-start; }
-  .stat .ico { width: 46px; height: 46px; border-radius: 12px; display: grid; place-items: center; flex-shrink: 0; }
-  .stat .ico svg { width: 1.3rem; height: 1.3rem; }
+  /* Tinted icon tile: stat cards, the notification list and subject headings. */
+  .ico { width: 46px; height: 46px; border-radius: 12px; display: grid; place-items: center; flex-shrink: 0; }
+  .ico svg { width: 1.3rem; height: 1.3rem; }
   .stat .val { font-family: var(--font-head); font-size: 1.6rem; font-weight: 800; line-height: 1.1; color: var(--color-ink); }
   .stat .lbl { color: var(--color-ink-3); font-size: 0.82rem; font-weight: 500; margin-bottom: 0.2rem; }
   .stat .delta { font-size: 0.75rem; font-weight: 600; }
