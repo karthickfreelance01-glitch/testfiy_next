@@ -15,7 +15,7 @@ const ICONS: Record<string, LucideIcon> = {
   "user-x": UserX, users: Users, "wifi-off": WifiOff, zap: Zap,
 };
 
-export function NamedIcon({ name, ...p }: { name: string | null | undefined } & LucideProps) {
+export function NamedIcon({ name, ...p }: { name: string | null | undefined } & Omit<LucideProps, "name">) {
   const I = (name && ICONS[name]) || Bell;
   return <I {...p} />;
 }

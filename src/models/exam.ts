@@ -83,6 +83,7 @@ export class ExamQuestion extends Model<
   declare updatedAt: CreationOptional<Date>;
 
   declare question?: NonAttribute<Question>;
+  declare subject?: NonAttribute<Subject>;
 }
 
 export const SESSION_STATUSES = ["draft", "scheduled", "live", "stopped", "ended"] as const;

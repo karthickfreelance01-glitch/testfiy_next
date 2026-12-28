@@ -23,7 +23,8 @@ export function examTotals(exam: Exam) {
 export function sessionLabel(s: Pick<ExamSession, "status" | "resultStatus">): string {
   if (s.resultStatus === "published") return "Result Published";
   if (s.status === "ended") return s.resultStatus === "approved" ? "Approved" : "Evaluated";
-  return { draft: "Draft", scheduled: "Scheduled", live: "Live", stopped: "Stopped", ended: "Ended" }[s.status];
+  const labels: Record<string, string> = { draft: "Draft", scheduled: "Scheduled", live: "Live", stopped: "Stopped", ended: "Ended" };
+  return labels[s.status];
 }
 
 export function serializeSession(s: ExamSession) {

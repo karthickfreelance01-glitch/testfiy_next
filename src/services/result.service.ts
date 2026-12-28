@@ -118,7 +118,9 @@ export async function getResultAnswers(sessionId: number, resultId: number | nul
     include: [{ model: Question, as: "question" }, { model: Subject, as: "subject" }],
     order: [["sortOrder", "ASC"]],
   });
-  const chosen = new Map((await AttemptAnswer.findAll({ where: { attemptId: result.attemptId } })).map((a) => [a.questionId, a.selectedOption]));
+  // Results imported without an online attempt have no answers to show.
+  const answers = result.attemptId ? await AttemptAnswer.findAll({ where: { attemptId: result.attemptId } }) : [];
+  const chosen = new Map(answers.map((a) => [a.questionId, a.selectedOption]));
   return {
     examTitle: session.exam?.title ?? "",
     batchName: session.batch?.name ?? "",
