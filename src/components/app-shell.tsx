@@ -151,6 +151,9 @@ function useOutside(open: boolean, close: () => void) {
   return ref;
 }
 
+/** Each page mounts its own shell, so the last sidebar data is kept to draw the next one at once. */
+let lastShell: { userId: number; data: ShellData } | null = null;
+
 export function AppShell({ panel, title, crumb, children, actions }: { panel: "admin" | "student"; title: string; crumb?: string; children: ReactNode; actions?: ReactNode }) {
   const pathname = usePathname();
   const { user, can, logout, loading } = useAuth();
@@ -160,9 +163,12 @@ export function AppShell({ panel, title, crumb, children, actions }: { panel: "a
   const [userOpen, setUserOpen] = useState(false);
   const notifRef = useOutside(notifOpen, () => setNotifOpen(false));
   const userRef = useOutside(userOpen, () => setUserOpen(false));
-  const d = shell.data;
+  const d = shell.data ?? (user && lastShell?.userId === user.id ? lastShell.data : undefined);
 
   useEffect(() => setOpen(false), [pathname]);
+  useEffect(() => {
+    if (user && shell.data) lastShell = { userId: user.id, data: shell.data };
+  }, [user, shell.data]);
 
   const nav = panel === "admin" ? ADMIN_NAV.filter((i) => !("permission" in i) || !i.permission || can(i.permission)) : studentNav(d);
   // Drop headings that have no visible links under them.
@@ -191,7 +197,12 @@ export function AppShell({ panel, title, crumb, children, actions }: { panel: "a
     <div className="app-body">
       <aside className={`sidebar ${open ? "open" : ""}`}>
         <div className="sb-brand">
-          <Brand light href={panel === "admin" ? "/admin/dashboard" : "/student/dashboard"} name={d?.institution.shortName} sub={d?.institution.tagline} logoUrl={d?.institution.logoUrl} />
+          {/* Blank until the institution's logo is known, so the default artwork does not flash first. */}
+          {d || shell.error ? (
+            <Brand light href={panel === "admin" ? "/admin/dashboard" : "/student/dashboard"} name={d?.institution.shortName} sub={d?.institution.tagline} logoUrl={d?.institution.logoUrl} />
+          ) : (
+            <div className="h-[42px]" aria-hidden />
+          )}
         </div>
         <nav className="sb-nav">
           {visible.map((item, i) =>

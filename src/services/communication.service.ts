@@ -100,7 +100,13 @@ export async function sendTestTemplate(admin: User, id: number) {
 }
 
 export async function sendTestSmtp(admin: User) {
-  await sendEmail({ to: admin.email, subject: "SMTP test", text: `This is a test email from the examination portal.\n\nIf you received it, SMTP is configured correctly.`, templateName: "SMTP test" });
+  const { name } = await getSetting("institution");
+  await sendEmail({
+    to: admin.email,
+    subject: `${name}: your email settings are working`,
+    text: `Hello ${admin.name},\n\nThis message confirms that the ${name} portal can send email. Registration details, password links and examination notices are sent from this address.\n\nYou do not need to do anything.`,
+    templateName: "SMTP test",
+  });
   return { to: admin.email };
 }
 

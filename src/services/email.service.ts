@@ -22,10 +22,11 @@ export const renderTemplate = (text: string, vars: EmailVars) =>
 const escapeHtml = (s: string) =>
   s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
-const toHtml = (text: string) =>
-  `<div style="font-family:Inter,Arial,sans-serif;font-size:14px;line-height:1.6;color:#0f1b33">${escapeHtml(text)
+/** A complete HTML page: spam filters score a bare fragment worse. */
+const toHtml = (subject: string, text: string) =>
+  `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${escapeHtml(subject)}</title></head><body style="margin:0;padding:24px"><div style="font-family:Inter,Arial,sans-serif;font-size:14px;line-height:1.6;color:#0f1b33">${escapeHtml(text)
     .replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1">$1</a>')
-    .replace(/\n/g, "<br>")}</div>`;
+    .replace(/\n/g, "<br>")}</div></body></html>`;
 
 let transporter: Transporter | null = null;
 let transporterKey = "";
@@ -54,7 +55,10 @@ async function deliver(log: EmailLog, text: string) {
       await log.update({ status: "skipped", error: "SMTP is not configured (set SMTP_PASSWORD in .env)." });
       return;
     }
-    await tx.t.sendMail({ from: tx.from, to: log.recipient, subject: log.subject, text, html: toHtml(text) });
+    // Says who is writing and why, in both the plain and HTML versions.
+    const { name } = await getSetting("institution");
+    const body = `${text}\n\n--\nSent by ${name} to an address used on ${env().APP_URL}`;
+    await tx.t.sendMail({ from: tx.from, to: log.recipient, subject: log.subject, text: body, html: toHtml(log.subject, body) });
     await log.update({ status: "sent", sentAt: new Date(), error: null });
   } catch (err) {
     await log.update({ status: "failed", error: err instanceof Error ? err.message : String(err) }).catch(() => {});
