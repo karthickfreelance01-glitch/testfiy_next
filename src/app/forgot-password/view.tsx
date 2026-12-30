@@ -2,6 +2,7 @@
 
 import { ArrowLeft, MailCheck, ShieldCheck } from "lucide-react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { useAction } from "@/hooks/use-api";
 import { http, type ApiClientError } from "@/lib/client";
@@ -10,6 +11,7 @@ import { Brand, Field, FormError, Input } from "@/components/ui";
 
 export default function ForgotPasswordView() {
   const inst = useInstitution();
+  const back = useSearchParams().get("as") === "admin" ? "/admin" : "/student";
   const [email, setEmail] = useState("");
   const [sent, setSent] = useState<string | null>(null);
   const [error, setError] = useState<{ field?: string; form?: string }>({});
@@ -61,7 +63,7 @@ export default function ForgotPasswordView() {
             </>
           )}
           <p className="text-center text-sm mt-4">
-            <Link href="/student" className="inline-flex items-center gap-1">
+            <Link href={back} className="inline-flex items-center gap-1">
               <ArrowLeft className="w-3.5 h-3.5" /> Back to login
             </Link>
           </p>

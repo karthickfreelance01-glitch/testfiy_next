@@ -1,6 +1,6 @@
 "use client";
 
-import { GraduationCap, Info, Lock, ShieldCheck, User } from "lucide-react";
+import { Info, Lock, User } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -19,7 +19,7 @@ interface HomeLite {
 /** Only allow same-site relative redirects. */
 const safeNext = (n: string | null) => (n && n.startsWith("/") && !n.startsWith("//") ? n : null);
 
-/** The sign-in screen behind /student and /admin. */
+/** The sign-in screen behind /student and /admin; each shows only its own wording. */
 export default function LoginView({ as: role = "student" }: { as?: "student" | "admin" }) {
   const router = useRouter();
   const params = useSearchParams();
@@ -77,7 +77,9 @@ export default function LoginView({ as: role = "student" }: { as?: "student" | "
           <h2 className="mb-4">
             Learn. Practice. Achieve.
           </h2>
-          <p style={{ color: "#c3d0ea", maxWidth: 440 }}>Log in to check your batch, join live examinations, follow your results and download your scorecard.</p>
+          <p style={{ color: "#c3d0ea", maxWidth: 440 }}>
+            {role === "admin" ? "Log in to manage batches, questions, examinations and results." : "Log in to check your batch, join live examinations, follow your results and download your scorecard."}
+          </p>
           <div className="flex gap-8 mt-6">
             {[
               [ref?.exam.totalMarks ?? 720, "Max marks"],
@@ -100,16 +102,8 @@ export default function LoginView({ as: role = "student" }: { as?: "student" | "
           <div className="lg:hidden mb-6">
             <Brand name={inst?.shortName ?? "TESTIFY"} sub={inst?.tagline ?? "Learn. Practice. Achieve."} logoUrl={inst?.logoUrl} />
           </div>
-          <h3 className="font-extrabold text-2xl mb-1">Welcome back</h3>
+          <h3 className="font-extrabold text-2xl mb-1">{role === "admin" ? "Admin login" : "Student login"}</h3>
           <p className="text-ink-3 mb-6">Log in to continue to your dashboard.</p>
-          <div className="role-tabs mb-6">
-            <Link href="/student" className={role === "student" ? "active" : ""}>
-              <GraduationCap className="w-4 h-4" /> Student
-            </Link>
-            <Link href="/admin" className={role === "admin" ? "active" : ""}>
-              <ShieldCheck className="w-4 h-4" /> Administrator
-            </Link>
-          </div>
           <form onSubmit={submit} noValidate className="grid gap-4">
             <FormError message={formError} />
             <Field label={role === "admin" ? "Admin email" : "Email or registration number"} error={errors.identifier}>
@@ -123,7 +117,7 @@ export default function LoginView({ as: role = "student" }: { as?: "student" | "
             <div>
               <div className="flex justify-between">
                 <label className="form-label">Password</label>
-                <Link href="/forgot-password" className="text-sm font-semibold">
+                <Link href={role === "admin" ? "/forgot-password?as=admin" : "/forgot-password"} className="text-sm font-semibold">
                   Forgot password?
                 </Link>
               </div>
@@ -148,15 +142,17 @@ export default function LoginView({ as: role = "student" }: { as?: "student" | "
               )}
             </button>
           </form>
-          <p className="text-center text-ink-3 text-sm mt-6" style={{ visibility: role === "admin" ? "hidden" : "visible" }}>
-            New student?{" "}
-            <Link href="/register" className="font-semibold">
-              Register for the model examination
-            </Link>
-          </p>
+          {role === "student" && (
+            <p className="text-center text-ink-3 text-sm mt-6">
+              New student?{" "}
+              <Link href="/register" className="font-semibold">
+                Register for the model examination
+              </Link>
+            </p>
+          )}
           <div className="bg-bg rounded-xl p-3 mt-6 text-sm text-ink-2 flex gap-2">
             <Info className="w-4 h-4 text-navy-800 shrink-0 mt-0.5" />
-            <span>Students sign in with the password set at registration or from the activation email. Administrators sign in with the account created for them.</span>
+            <span>{role === "admin" ? "Sign in with the administrator account created for you." : "Sign in with the password set at registration or from the activation email."}</span>
           </div>
         </div>
       </main>
