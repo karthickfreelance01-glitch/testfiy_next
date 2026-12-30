@@ -3,10 +3,11 @@
 import { GraduationCap, Info, Lock, ShieldCheck, User } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useApi, useAction } from "@/hooks/use-api";
 import { http, type ApiClientError } from "@/lib/client";
 import { useAuth } from "@/components/providers";
+import { isAdminRole } from "@/lib/permissions";
 import { type Institution } from "@/components/site";
 import { Brand, Check, Field, FormError, Input, Pill, Spinner } from "@/components/ui";
 
@@ -18,12 +19,12 @@ interface HomeLite {
 /** Only allow same-site relative redirects. */
 const safeNext = (n: string | null) => (n && n.startsWith("/") && !n.startsWith("//") ? n : null);
 
-export default function LoginView() {
+/** The sign-in screen behind /student and /admin. */
+export default function LoginView({ as: role = "student" }: { as?: "student" | "admin" }) {
   const router = useRouter();
   const params = useSearchParams();
-  const { refresh } = useAuth();
+  const { refresh, user, home } = useAuth();
   const { data } = useApi<HomeLite>("/api/public/home");
-  const [role, setRole] = useState<"student" | "admin">(params.get("as") === "admin" ? "admin" : "student");
   const [f, setF] = useState({ identifier: "", password: "", remember: true });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
@@ -31,6 +32,18 @@ export default function LoginView() {
   const inst = data?.institution;
   const live = data?.sessions.find((s) => s.status === "live");
   const ref = live ?? data?.sessions[0];
+  /** The page the visitor was on their way to, if it belongs to this sign-in, otherwise their home page. */
+  const destination = (fallback: string) => {
+    const next = safeNext(params.get("next"));
+    return next && next.startsWith("/admin/") === (role === "admin") ? next : fallback;
+  };
+
+  // Someone already signed in for this side goes straight in.
+  const signedIn = !!user && isAdminRole(user.role) === (role === "admin");
+  const target = signedIn ? destination(home) : null;
+  useEffect(() => {
+    if (target) router.replace(target);
+  }, [target, router]);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -40,9 +53,7 @@ export default function LoginView() {
       try {
         const r = await http.post<{ redirect: string }>("/api/auth/login", { ...f, role });
         await refresh();
-        const next = safeNext(params.get("next"));
-        const target = next && (role === "admin" ? next.startsWith("/admin") : !next.startsWith("/admin")) ? next : r.redirect;
-        router.replace(target);
+        router.replace(destination(r.redirect));
       } catch (err) {
         const ae = err as ApiClientError;
         setErrors(ae.fields ?? {});
@@ -92,12 +103,12 @@ export default function LoginView() {
           <h3 className="font-extrabold text-2xl mb-1">Welcome back</h3>
           <p className="text-ink-3 mb-6">Log in to continue to your dashboard.</p>
           <div className="role-tabs mb-6">
-            <button type="button" className={role === "student" ? "active" : ""} onClick={() => setRole("student")}>
+            <Link href="/student" className={role === "student" ? "active" : ""}>
               <GraduationCap className="w-4 h-4" /> Student
-            </button>
-            <button type="button" className={role === "admin" ? "active" : ""} onClick={() => setRole("admin")}>
+            </Link>
+            <Link href="/admin" className={role === "admin" ? "active" : ""}>
               <ShieldCheck className="w-4 h-4" /> Administrator
-            </button>
+            </Link>
           </div>
           <form onSubmit={submit} noValidate className="grid gap-4">
             <FormError message={formError} />

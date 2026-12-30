@@ -36,7 +36,7 @@ export default function SetPasswordView() {
         const r = await http.post<{ redirect: string; user?: unknown }>("/api/auth/set-password", { token, ...f });
         toast.success(reset ? "Password updated" : "Account activated", r.user ? "Redirecting to your dashboard…" : "You can now log in.");
         await refresh();
-        router.replace(r.redirect || "/login");
+        router.replace(r.redirect || "/student");
       } catch (err) {
         const ae = err as ApiClientError;
         setErrors(ae.fields ?? {});

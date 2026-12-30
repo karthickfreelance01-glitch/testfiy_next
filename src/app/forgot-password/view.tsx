@@ -61,7 +61,7 @@ export default function ForgotPasswordView() {
             </>
           )}
           <p className="text-center text-sm mt-4">
-            <Link href="/login" className="inline-flex items-center gap-1">
+            <Link href="/student" className="inline-flex items-center gap-1">
               <ArrowLeft className="w-3.5 h-3.5" /> Back to login
             </Link>
           </p>

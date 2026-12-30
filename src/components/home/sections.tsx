@@ -209,7 +209,7 @@ export function ExamsSection({ sessions, loading, error, onRetry }: { sessions: 
 function ExamAction({ s }: { s: UpSession }) {
   if (s.status === "live") {
     return (
-      <Link href="/login" className="btn btn-gold btn-shine">
+      <Link href="/student" className="btn btn-gold btn-shine">
         Log in to write
       </Link>
     );
@@ -845,7 +845,7 @@ export function FinalCta({ brand }: { brand: string }) {
             <Link href="/register" className="btn btn-gold btn-lg btn-shine">
               Register Now <ArrowRight />
             </Link>
-            <Link href="/login" className="btn btn-outline-light btn-lg">
+            <Link href="/student" className="btn btn-outline-light btn-lg">
               Student Login
             </Link>
           </div>

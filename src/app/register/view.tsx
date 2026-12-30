@@ -99,7 +99,7 @@ export default function RegisterView() {
           <Brand name={opts?.institution.shortName ?? "TESTIFY"} sub={opts?.institution.tagline ?? "Learn. Practice. Achieve."} logoUrl={opts?.institution.logoUrl} />
           <div className="flex gap-2 items-center">
             <span className="text-ink-3 text-sm hidden sm:inline">Already registered?</span>
-            <Link href="/login" className="btn btn-ghost btn-sm">
+            <Link href="/student" className="btn btn-ghost btn-sm">
               Login
             </Link>
           </div>

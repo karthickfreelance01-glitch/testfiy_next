@@ -3,7 +3,7 @@
 import { CircleAlert, CircleCheck, Info, TriangleAlert, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import type { Permission, Role } from "@/lib/permissions";
+import { isAdminRole, type Permission, type Role } from "@/lib/permissions";
 import { http } from "@/lib/client";
 import type { SessionUser } from "@/services/auth.service";
 import { Modal } from "./ui/modal";
@@ -178,11 +178,11 @@ function AuthProvider({ children }: { children: ReactNode }) {
         await http.post(`/api/auth/logout${all ? "?all=1" : ""}`);
       } finally {
         setMe({ user: null });
-        router.replace("/login");
+        router.replace(isAdminRole(me.user?.role) ? "/admin" : "/student");
         router.refresh();
       }
     },
-    [router]
+    [router, me.user?.role]
   );
   const value = useMemo<AuthApi>(
     () => ({

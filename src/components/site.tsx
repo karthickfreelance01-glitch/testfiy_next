@@ -94,7 +94,7 @@ export function SiteNav({ inst, onHome, note }: { inst?: Institution; onHome?: b
     </Link>
   ) : (
     <>
-      <Link href="/login" className="btn btn-outline-navy">
+      <Link href="/student" className="btn btn-outline-navy">
         Student Login
       </Link>
       <Link href="/register" className="btn btn-gold btn-shine">
@@ -205,7 +205,7 @@ export function SiteFooter({ inst }: { inst?: Institution }) {
           </div>
           <FooterCol title="Quick Links" links={[["/#home", "Home"], ["/#about", "About us"], ["/#features", "Features"], ["/#how", "How it works"]]} />
           <FooterCol title="Examinations" links={[["/#exams", "Upcoming"], ["/#subjects", "Subjects"], ["/#fees", "Fees"], ["/verify", "Verify a scorecard"]]} />
-          <FooterCol title="Student Support" links={[["/register", "Register now"], ["/login", "Student login"], ["/forgot-password", "Forgot password"], ["/#faq", "FAQ"], ["/login?as=admin", "Admin login"]]} />
+          <FooterCol title="Student Support" links={[["/register", "Register now"], ["/student", "Student login"], ["/forgot-password", "Forgot password"], ["/#faq", "FAQ"], ["/admin", "Admin login"]]} />
           <div className="lg:col-span-2 min-w-0">
             <h6>Contact</h6>
             <ul>

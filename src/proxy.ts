@@ -26,11 +26,20 @@ export function proxy(req: NextRequest) {
   const { pathname, search } = req.nextUrl;
   const role = readRole(req);
   const toLogin = (as: "admin" | "student") => {
-    const url = new URL("/login", req.url);
+    const url = new URL(`/${as}`, req.url);
     url.searchParams.set("next", pathname + search);
-    if (as === "admin") url.searchParams.set("as", "admin");
     return NextResponse.redirect(url);
   };
+
+  // The two sign-in pages are open to everyone.
+  if (pathname === "/admin" || pathname === "/student") return NextResponse.next();
+  // Old /login links and bookmarks still work.
+  if (pathname === "/login") {
+    const url = new URL(req.nextUrl.searchParams.get("as") === "admin" ? "/admin" : "/student", req.url);
+    const next = req.nextUrl.searchParams.get("next");
+    if (next) url.searchParams.set("next", next);
+    return NextResponse.redirect(url);
+  }
 
   if (pathname.startsWith("/admin")) {
     if (!role) return toLogin("admin");
@@ -43,5 +52,5 @@ export function proxy(req: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/admin/:path*", "/student/:path*", "/exam/:path*", "/payment", "/payment/:path*"],
+  matcher: ["/login", "/admin/:path*", "/student/:path*", "/exam/:path*", "/payment", "/payment/:path*"],
 };
